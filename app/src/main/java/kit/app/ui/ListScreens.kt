@@ -290,7 +290,7 @@ fun ItemDialog(i: Item, s: Store, onSave: (Item) -> Unit, onDelete: (() -> Unit)
 /** Paste joining instructions, a note or an old list; Kit turns it into items and guesses the group. Offline. */
 @Composable
 fun ImportScreen(a: AppState, listId: String?, initial: String) {
-    val s = a.repo.store.value
+    val s by a.repo.store.collectAsState()
     val c = LocalContext.current
     var text by remember { mutableStateOf(initial) }
     val found = Paste.parse(text)

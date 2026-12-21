@@ -159,7 +159,7 @@ private fun lineSub(l: Line, view: Planner.View): String = listOfNotNull(
 /** Options for one thing on the trip: move bag, change who it's for, rename, remove, or never suggest again. */
 @Composable
 private fun LineDialog(a: AppState, t: Trip, l: Line, onDismiss: () -> Unit) {
-    val s = a.repo.store.value
+    val s by a.repo.store.collectAsState()
     var name by remember { mutableStateOf(l.name) }
     var qty by remember { mutableIntStateOf(l.qty) }
     var bag by remember { mutableStateOf(l.bag) }

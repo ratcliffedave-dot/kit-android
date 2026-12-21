@@ -22,6 +22,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -54,7 +55,7 @@ import java.time.LocalDate
 @Composable
 fun PlanScreen(a: AppState, id: String?) {
     val c = LocalContext.current
-    val s = a.repo.store.value
+    val s by a.repo.store.collectAsState()
     val old = id?.let { s.trip(it) }
     var name by remember { mutableStateOf(old?.name ?: "") }
     var start by remember { mutableLongStateOf(old?.start ?: (Repo.today() + 1)) }

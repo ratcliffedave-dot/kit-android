@@ -54,7 +54,7 @@ fun HomeScreen(a: AppState) {
                 VSpace(12)
                 MindCard(a, trip)
                 VSpace(16)
-                NextJobs(a, trip)
+                NextJobs(a, s, trip)
             }
             DonationCard(a)
             val others = s.trips.filter { it.id != trip?.id }
@@ -147,8 +147,8 @@ private fun MindCard(a: AppState, t: Trip) {
 }
 
 @Composable
-private fun NextJobs(a: AppState, t: Trip) {
-    val next = Jobs.next(a.repo.store.value, t, Repo.nowEpochMinute())
+private fun NextJobs(a: AppState, s: kit.core.Store, t: Trip) {
+    val next = Jobs.next(s, t, Repo.nowEpochMinute())
     Row(Modifier.fillMaxWidth()) {
         Text("Before you go: next jobs", fontSize = 15.sp, color = Muted, modifier = Modifier.weight(1f).padding(top = 12.dp))
         TextButton(onClick = { a.go(Screen.Jobs(t.id)) }) { Text("See all", fontWeight = FontWeight.Bold) }

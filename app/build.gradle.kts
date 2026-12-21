@@ -35,7 +35,7 @@ android {
         buildConfig = true
     }
     lint {
-        abortOnError = false
+        abortOnError = true
         textReport = true
     }
     packaging {
