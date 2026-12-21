@@ -127,6 +127,10 @@ fun PackScreen(a: AppState, id: String) {
                         LineButton("To buy (${t.buy.count { !it.bought }})", Modifier.weight(1f)) { a.go(Screen.Buy(id)) }
                         LineButton("Jobs", Modifier.weight(1f)) { a.go(Screen.Jobs(id)) }
                     }
+                    t.stops.map { it.forecastFor }.filter { it.isNotBlank() }.distinct().forEach { place ->
+                        VSpace(8)
+                        LineButton("Forecast for $place ↗", Modifier.fillMaxWidth()) { forecast(c, place) }
+                    }
                     VSpace(8)
                     LineButton("Share or print the list", Modifier.fillMaxWidth()) {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, t.name).putExtra(Intent.EXTRA_TEXT, Backup.tripText(t, views[view]))

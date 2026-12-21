@@ -113,6 +113,8 @@ fun PlanScreen(a: AppState, id: String?) {
                     Stepper(Planner.plural(st.nights, "night"), { if (st.nights > 1 || stops.size > 1 && st.nights > 0) stops[i] = st.copy(nights = st.nights - 1) }, { stops[i] = st.copy(nights = st.nights + 1) })
                     if (stops.size > 1) IconButton(onClick = { stops.removeAt(i) }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Icons.Filled.Close, contentDescription = "Remove stop ${i + 1}") }
                 }
+                OutlinedTextField(st.place, { v -> stops[i] = st.copy(place = v) }, placeholder = { Text("Town or postcode, for the forecast") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                if (st.forecastFor.isNotBlank()) TextButton(onClick = { forecast(c, st.forecastFor) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Forecast for ${st.forecastFor} ↗") }
                 VSpace(6)
             }
             TextButton(onClick = { stops.add(Stop("", "", 1)) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("+ Add a stop") }
@@ -135,9 +137,7 @@ fun PlanScreen(a: AppState, id: String?) {
             Label("Conditions (rules you can see and change in Lists)")
             Choices { Cond.entries.forEach { cd -> val on = cd in conds; Choice((if (on) "✓ " else "") + cd.label, on) { if (on) conds.remove(cd) else conds.add(cd) } } }
             Note(condNote(conds.toSet()), Modifier.padding(top = 6.dp))
-            TextButton(onClick = { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.metoffice.gov.uk/weather/forecast/uk")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Check the forecast ↗ (opens the Met Office; Kit stays offline)")
-            }
+            Note("Forecast links open a web search on your phone for each stop's town or postcode. Kit itself stays offline.", Modifier.padding(top = 6.dp))
 
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -190,4 +190,15 @@ fun NameDialog(title: String, label: String, initial: String = "", confirm: Stri
         confirmButton = { TextButton(onClick = { onDone(text); onDismiss() }, enabled = text.isNotBlank()) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/**
+ * Opens a forecast search for a place in the phone's own search app (whatever search engine the user chose),
+ * or in the browser if there isn't one. Kit itself never goes online (Dave, 21 Dec 2026: search the destination).
+ */
+fun forecast(c: android.content.Context, place: String) {
+    val q = "Met Office weather forecast $place"
+    val search = Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, q).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (runCatching { c.startActivity(search) }.isSuccess) return
+    runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

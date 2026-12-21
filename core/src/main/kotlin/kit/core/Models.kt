@@ -105,7 +105,16 @@ data class JobRule(
 
 /** One stop on a trip, with its own nights. */
 @Serializable
-data class Stop(val name: String, val kind: String = "", val nights: Int = 1)
+data class Stop(
+    val name: String,
+    val kind: String = "",
+    val nights: Int = 1,
+    /** Town or postcode for the forecast link, if the stop's name isn't a place ("the hotel"). */
+    val place: String = "",
+) {
+    /** What to search the forecast for. */
+    val forecastFor: String get() = place.trim().ifBlank { name.trim() }
+}
 
 /** One thing on a trip's packing list, copied from the saved lists when the trip was planned. */
 @Serializable

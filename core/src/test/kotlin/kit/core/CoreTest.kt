@@ -377,4 +377,12 @@ class CoreTest {
         assertFalse(Donations.shouldPrompt(30, 14, false, false))
         assertFalse(Donations.shouldPrompt(99, 0, false, true))
     }
+
+    @Test fun forecastUsesTheTownOrPostcodeWhenGiven() {
+        assertEquals("Irton", Stop("Irton").forecastFor)
+        assertEquals("CA19 1TA", Stop("the cottage", place = " CA19 1TA ").forecastFor)
+        assertEquals("", Stop(" ").forecastFor)
+        // Old backups without a place still load.
+        assertEquals("", Backup.decode(Backup.encode(Store(trips = listOf(Trip("t", "T", 1, stops = listOf(Stop("A"))))))).trips[0].stops[0].place)
+    }
 }
