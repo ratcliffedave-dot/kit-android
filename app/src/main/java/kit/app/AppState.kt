@@ -1,0 +1,85 @@
+package kit.app
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import kit.core.Store
+import kit.core.Trip
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+sealed interface Screen {
+    // Tabs
+    data object Home : Screen
+    data object Lists : Screen
+    data object Kit : Screen
+
+    // A trip
+    /** Plan a new trip (id null) or change one. */
+    data class Plan(val id: String?) : Screen
+    data class Pack(val id: String) : Screen
+    data class Door(val id: String) : Screen
+    data class Jobs(val id: String) : Screen
+    data class Buy(val id: String) : Screen
+    data class Sweep(val id: String, val stop: String) : Screen
+    data class Return(val id: String) : Screen
+    data class Review(val id: String) : Screen
+    data object Trips : Screen
+
+    // Lists
+    data class ListPage(val id: String) : Screen
+    data class Check(val id: String) : Screen
+    /** Paste or share text in; into a list (id) or a new one (null). */
+    data class Import(val listId: String?, val text: String = "") : Screen
+    data object Always : Screen
+    /** Before-you-go reminder rules: turn each on or off, add your own. */
+    data object Rules : Screen
+
+    // Menu
+    data object Menu : Screen
+    data object Settings : Screen
+    data object Backup : Screen
+    data object Report : Screen
+    data object Donate : Screen
+    data object About : Screen
+    data object Welcome : Screen
+}
+
+/** What the screens share: the data, settings, the screen stack and messages. */
+class AppState(val app: KitApp, val scope: CoroutineScope, val billing: Billing) {
+    val repo get() = app.repo
+    val settings get() = app.settings
+    val snackbar = SnackbarHostState()
+
+    /** Set when the first trip is planned, so the screen asks for notification permission (Android 13+). */
+    val needsNotificationPermission = mutableStateOf(false)
+
+    val stack = mutableStateListOf<Screen>(Screen.Home)
+    val screen: Screen get() = stack.last()
+
+    private val tabs = setOf(Screen.Home, Screen.Lists, Screen.Kit)
+
+    /** Main tabs replace the stack; everything else goes on top of it. */
+    fun go(s: Screen) {
+        if (s in tabs) { stack.clear(); stack.add(s) } else stack.add(s)
+    }
+
+    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+
+    fun replaceTop(s: Screen) { stack[stack.lastIndex] = s }
+
+    fun say(text: String) = scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(text, withDismissAction = true) }
+
+    /** Shows a message with Undo that puts the data back as it was (undo everywhere: rival apps have none). */
+    fun sayUndo(text: String, before: Store) = scope.launch {
+        snackbar.currentSnackbarData?.dismiss()
+        val r = snackbar.showSnackbar(text, actionLabel = "Undo", withDismissAction = true)
+        if (r == SnackbarResult.ActionPerformed) repo.replace(before)
+    }
+
+    /** Changes one trip and saves. */
+    fun trip(id: String, change: (Trip) -> Trip) = repo.update { s -> s.trip(id)?.let { s.withTrip(change(it)) } ?: s }
+
+    fun now() = System.currentTimeMillis()
+}

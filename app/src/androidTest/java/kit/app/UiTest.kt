@@ -1,0 +1,143 @@
+package kit.app
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kit.core.Content
+import kit.core.Planner
+import kit.core.Stop
+import kit.core.Store
+import kit.core.Trip
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Opens the real app with known data and walks the main screens. */
+@RunWith(AndroidJUnit4::class)
+class UiTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private val app: KitApp get() = ApplicationProvider.getApplicationContext()
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    private fun start(welcomed: Boolean = true, store: Store = Content.starter()) {
+        app.settings.welcomed = welcomed
+        app.settings.appLock = false
+        app.settings.packView = "LIST"
+        app.repo.replace(store)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    @After fun tearDown() { scenario?.close(); app.repo.replace(Content.starter()) }
+
+    private fun withTrip(): Store {
+        val s = Content.starter()
+        val t = Trip("t1", "Lakes at Christmas", Repo.today() + 1, 8 * 60 + 30, listOf(Stop("Stafford", nights = 1), Stop("Irton", nights = 5)), listIds = listOf("weekend"), created = 1)
+        return s.withTrip(t.copy(lines = Planner.build(s, t)))
+    }
+
+    @Test fun firstRunShowsWelcomeAndSkipGoesHome() {
+        start(welcomed = false)
+        rule.onNodeWithText("Pack once, properly").assertIsDisplayed()
+        rule.onNodeWithText("Skip").performClick()
+        rule.onNodeWithText("No trips planned").assertIsDisplayed()
+    }
+
+    @Test fun planningATripMakesThePackingList() {
+        start()
+        rule.onNodeWithText("Plan a trip").performClick()
+        rule.onNodeWithText("Trip name").performTextInput("Test trip")
+        rule.onNodeWithText("Make the packing list").performScrollTo().performClick()
+        rule.waitForIdle()
+        val t = app.repo.store.value.trips.single()
+        assertEquals("Test trip", t.name)
+        assertTrue(t.lines.isNotEmpty())
+        rule.onAllNodesWithText("0 of ${t.lines.size} packed").onFirst().assertIsDisplayed()
+    }
+
+    @Test fun tickingPacksAndUndoPutsItBack() {
+        start(store = withTrip())
+        rule.onNodeWithText("Start packing").performClick()
+        rule.onNodeWithText("Phone").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertTrue(app.repo.store.value.trip("t1")!!.lines.first { it.name == "Phone" }.packed)
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        assertTrue(!app.repo.store.value.trip("t1")!!.lines.first { it.name == "Phone" }.packed)
+    }
+
+    @Test fun doorCheckKeepsTheTimeOfEachTick() {
+        start(store = withTrip())
+        rule.onNodeWithText("Door check").performClick()
+        rule.onAllNodesWithText("still to check", substring = true).onFirst().assertIsDisplayed()
+        rule.onNodeWithText("Front door: locked").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertTrue(app.repo.store.value.trip("t1")!!.door.containsKey("house:5"))
+        rule.onAllNodesWithText("Ticked", substring = true).onFirst().assertExists()
+    }
+
+    @Test fun listsTabOpensAListWithItsHistory() {
+        start()
+        rule.onNodeWithContentDescription("Lists", substring = true).performClick()
+        rule.onNodeWithText("Weekend away").performClick()
+        rule.onNodeWithText("How this list has changed").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun pastedTextBecomesAList() {
+        start()
+        rule.onNodeWithContentDescription("Lists", substring = true).performClick()
+        rule.onNodeWithText("Paste a list in").performScrollTo().performClick()
+        rule.onNodeWithText("Pasted text").performTextInput("Walking boots, 7 pairs socks, head torch")
+        rule.onNodeWithText("Add 3 items to Pasted list").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertTrue(app.repo.store.value.lists.any { l -> l.name == "Pasted list" && l.items.map { it.name } == listOf("Walking boots", "Socks", "Head torch") })
+    }
+
+    @Test fun repeatChecklistTicks() {
+        start()
+        rule.onNodeWithContentDescription("Lists", substring = true).performClick()
+        rule.onNodeWithText("Leaving the house").performScrollTo().performClick()
+        rule.onNodeWithText("Taps off").performClick()
+        rule.onNodeWithText("1 of 9 done").assertIsDisplayed()
+    }
+
+    @Test fun reportScreenShowsDetailsBeforeSending() {
+        start()
+        rule.onNodeWithContentDescription("Menu").performClick()
+        rule.onNodeWithText("Report a problem or suggest an idea").performClick()
+        rule.onAllNodesWithText("BlueLiner.apps@protonmail.com", substring = true).onFirst().performScrollTo().assertIsDisplayed()
+    }
+
+    /** Nothing usable may sit under the phone's navigation bar; the BlueLiner band fills that space. */
+    @Test fun tabsSitAboveTheNavigationBar() {
+        start()
+        val band = rule.onNodeWithTag("brand-band").assertExists().getBoundsInRoot()
+        var navPx = 0
+        var density = 1f
+        scenario!!.onActivity {
+            navPx = ViewCompat.getRootWindowInsets(it.window.decorView)!!.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            density = it.resources.displayMetrics.density
+        }
+        val bandHeight = (band.bottom - band.top).value
+        assertTrue("band $bandHeight dp, nav bar ${navPx / density} dp", bandHeight + 0.5f >= navPx / density + 4f)
+        listOf("Trips", "Lists", "Kit").forEach { tab ->
+            val b = rule.onNodeWithContentDescription(tab, substring = true).getBoundsInRoot()
+            assertTrue("$tab bottom ${b.bottom} is below band top ${band.top}", b.bottom <= band.top)
+        }
+    }
+}

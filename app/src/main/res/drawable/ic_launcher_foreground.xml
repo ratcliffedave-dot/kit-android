@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BlueLiner Kit: a clipboard checklist standing on the blue line (agreed picture, app-icons/final/svg/blueliner-kit.svg),
+     scaled into the adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.72" android:scaleY="0.72" android:translateX="18" android:translateY="18">
+        <path android:strokeColor="#14213D" android:strokeWidth="3.2" android:fillColor="#00000000"
+            android:pathData="M39,27H61A3,3 0 0,1 64,30V60A3,3 0 0,1 61,63H39A3,3 0 0,1 36,60V30A3,3 0 0,1 39,27Z" />
+        <path android:fillColor="#14213D" android:pathData="M46,24H54A2,2 0 0,1 56,26V28A2,2 0 0,1 54,30H46A2,2 0 0,1 44,28V26A2,2 0 0,1 46,24Z" />
+        <path android:strokeColor="#14213D" android:strokeWidth="2.2" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M40,38 l2,2 l3.5,-4" />
+        <path android:strokeColor="#14213D" android:strokeWidth="2.4" android:fillColor="#00000000" android:strokeLineCap="round" android:pathData="M49,38 H59" />
+        <path android:strokeColor="#14213D" android:strokeWidth="2.2" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M40,46 l2,2 l3.5,-4" />
+        <path android:strokeColor="#14213D" android:strokeWidth="2.4" android:fillColor="#00000000" android:strokeLineCap="round" android:pathData="M49,46 H59" />
+        <path android:strokeColor="#14213D" android:strokeWidth="2" android:fillColor="#00000000" android:pathData="M41,51.5H44A1,1 0 0,1 45,52.5V55.5A1,1 0 0,1 44,56.5H41A1,1 0 0,1 40,55.5V52.5A1,1 0 0,1 41,51.5Z" />
+        <path android:strokeColor="#14213D" android:strokeWidth="2.4" android:fillColor="#00000000" android:strokeLineCap="round" android:pathData="M49,54 H56" />
+    </group>
+</vector>

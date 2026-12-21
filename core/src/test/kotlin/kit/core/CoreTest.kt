@@ -1,0 +1,380 @@
+package kit.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CoreTest {
+    private var n = 0
+    private val id = { "id${++n}" }
+    private val today = 20_000L // a fixed day
+
+    private fun trip(vararg lists: String, conds: Set<Cond> = emptySet(), people: List<String> = listOf("Me"), nights: Int = 6, wash: Int? = null, acts: Set<String> = emptySet()) =
+        Trip("t1", "Lakes at Christmas", today + 1, 8 * 60 + 30, listOf(Stop("Stafford", "hotel", 1), Stop("Irton", "self-catering", nights - 1)),
+            people, acts, conds, wash, lists.toList(), created = today * 86_400_000L)
+
+    private val s = Content.starter()
+
+    // ---- Ready-made content ----
+
+    @Test fun starterContentIsConsistent() {
+        val ids = s.lists.flatMap { it.items }.map { it.id } + s.always.map { it.id }
+        assertEquals("item ids are unique", ids.size, ids.toSet().size)
+        assertEquals("list ids are unique", s.lists.size, s.lists.map { it.id }.toSet().size)
+        s.lists.flatMap { it.blocks }.forEach { assertNotNull("block $it exists", s.list(it)) }
+        Cond.entries.filter { it != Cond.DOG }.forEach { c -> assertTrue("$c has a block", s.lists.any { it.addedBy == c.label }) }
+        Content.ACTIVITIES.forEach { a -> assertTrue("$a has a block", s.lists.any { it.addedBy == a }) }
+        assertTrue(s.always.any { it.go })
+        assertEquals(6, Content.HOUSE.size)
+        Content.HOUSE.forEach { assertTrue("house check worded as an end state: $it", ':' in it) }
+    }
+
+    // ---- Quantities ----
+
+    @Test fun perNightItemsCountNightsPlusSpare() {
+        val socks = Item("a", "Socks", perNight = true, spare = 1)
+        assertEquals(7 to "6 nights + 1 spare", Planner.quantity(socks, 6, null))
+        assertEquals(1 to "", Planner.quantity(Item("b", "Hat"), 6, null))
+        assertEquals(3, Planner.quantity(Item("c", "Jumpers", qty = 3), 6, null).first)
+    }
+
+    @Test fun washingCutsClothesToTheWashDay() {
+        val socks = Item("a", "Socks", perNight = true, spare = 1)
+        val (q, why) = Planner.quantity(socks, 6, 4)
+        assertEquals(5, q)
+        assertEquals("4 nights to washing on day 4 + 1 spare", why)
+        // A wash day after the trip changes nothing.
+        assertEquals(7, Planner.quantity(socks, 6, 9).first)
+    }
+
+    // ---- Building a trip ----
+
+    @Test fun tripPullsListsBlocksConditionsAndActivities() {
+        val t = trip("weekend", conds = setOf(Cond.WET, Cond.COLD, Cond.DOG), acts = setOf("Hill walking"))
+        val lines = Planner.build(s, t, newId = id)
+        val names = lines.map { it.name }
+        assertTrue("Always", "Phone" in names)
+        assertTrue("list", "Socks" in names)
+        assertTrue("block pulled in by the list", "Toothpaste" in names)
+        assertTrue("Wet", "Waterproof jacket" in names)
+        assertTrue("Cold", "Hat, scarf, gloves" in names)
+        assertTrue("Dog condition adds the dog list", "Dog towels" in names)
+        assertTrue("activity", "Walking poles" in names)
+        assertFalse("Hot is off", "Suncream" in names)
+        assertEquals("Added by Wet", lines.first { it.name == "Waterproof jacket" }.from)
+        assertEquals("Dog", lines.first { it.name == "Food" }.person)
+        assertEquals("socks are per night", 7, lines.first { it.name == "Socks" }.qty)
+    }
+
+    @Test fun eachPersonGetsTheirOwnPersonalThingsButSharedOnesOnce() {
+        val t = trip("weekend", "kitchen", conds = setOf(Cond.DOG), people = listOf("Me", "Partner", "Dog"))
+        val lines = Planner.build(s, t, newId = id)
+        assertEquals(listOf("Me", "Partner"), lines.filter { it.name == "Socks" }.map { it.person })
+        assertEquals(1, lines.count { it.name == "Slow cooker" })
+        assertEquals("Shared", lines.first { it.name == "Slow cooker" }.person)
+        assertEquals(1, lines.count { it.name == "Leads" })
+    }
+
+    @Test fun noThingAppearsTwice() {
+        val dup = s.withList(s.list("winter")!!.copy(items = s.list("winter")!!.items + Item("x", "Socks", perNight = true)))
+        val lines = Planner.build(dup, trip("weekend", "winter"), newId = id)
+        assertEquals(1, lines.count { it.name == "Socks" })
+    }
+
+    @Test fun changingDatesOrListsKeepsTicksAndHandAddedThings() {
+        var t = trip("weekend")
+        t = t.copy(lines = Planner.build(s, t, newId = id))
+        val socks = t.lines.first { it.name == "Socks" }
+        t = Planner.tick(t, socks.id, 1000L)
+        t = Planner.addLine(t, "Christmas presents", newId = id)
+        val moved = t.copy(start = t.start + 2, stops = listOf(Stop("Irton", nights = 3)), listIds = listOf("weekend", "winter"))
+        val rebuilt = Planner.build(s, moved, newId = id)
+        val again = rebuilt.first { it.name == "Socks" }
+        assertTrue(again.packed)
+        assertEquals(socks.id, again.id)
+        assertEquals(4, again.qty)
+        assertTrue("Christmas presents" in rebuilt.map { it.name })
+        assertTrue("Walking boots" in rebuilt.map { it.name })
+    }
+
+    @Test fun newMarksWhatIsntOnYourLastTrip() {
+        val first = trip("weekend").let { it.copy(id = "old", start = today - 30, lines = Planner.build(s, it, newId = id)) }
+        val store = s.withTrip(first)
+        val t = trip("weekend", "kitchen")
+        val lines = Planner.build(store, t, newId = id)
+        assertFalse(lines.first { it.name == "Socks" }.isNew)
+        assertTrue(lines.first { it.name == "Slow cooker" }.isNew)
+        // With no earlier trip, nothing is "new".
+        assertTrue(Planner.build(s, t, newId = id).none { it.isNew })
+    }
+
+    @Test fun packingViewsGroupByListBagRoomAndPerson() {
+        val t = trip("weekend", conds = setOf(Cond.DOG), people = listOf("Me", "Dog")).let { it.copy(lines = Planner.build(s, it, newId = id)) }
+        val list = Planner.groups(t, Planner.View.LIST)
+        assertEquals("go items come first", "Go items", list.first().name)
+        assertEquals(listOf("On me", "Day bag", "Main bag", "Car boot"), Planner.groups(t, Planner.View.BAG).map { it.name }.filter { it in Content.BAGS.map { b -> b.name } })
+        assertEquals(listOf("Me", "Dog"), Planner.groups(t, Planner.View.PERSON).map { it.name }.take(2))
+        assertTrue(Planner.groups(t, Planner.View.ROOM).any { it.name == "Bathroom" })
+        val opt = list.first { g -> g.lines.any { it.optional } }
+        assertTrue("optional things sit last", opt.lines.last().optional)
+    }
+
+    @Test fun bagWeightsAgainstLimits() {
+        val t = Trip("w", "W", today, lines = listOf(
+            Line("1", "Boots", qty = 1, bag = "Main bag", weightG = 1400),
+            Line("2", "Socks", qty = 7, bag = "Main bag", weightG = 50),
+            Line("3", "Book", qty = 1, bag = "Main bag", weightG = 999, optional = true),
+        ))
+        assertEquals(1750, Planner.weight(t, "Main bag"))
+        assertEquals("1.8 kg of 23.0 kg", Planner.weightText(t, Bag("Main bag", 23_000)))
+        assertEquals("1.8 kg of 1.0 kg: 0.8 kg over", Planner.weightText(t, Bag("Main bag", 1000)))
+        assertTrue(Planner.over(t, Bag("Main bag", 1000)))
+        assertEquals("no limit", Planner.weightText(t, Bag("Car boot")))
+    }
+
+    @Test fun doorCheckCoversGoItemsThenTheHouse() {
+        val t = trip("weekend").let { it.copy(lines = Planner.build(s, it, newId = id)) }
+        val steps = Planner.doorSteps(t, s.house)
+        assertEquals(t.lines.count { it.go && !it.optional } + 6, steps.size)
+        assertEquals("Front door: locked", steps.last().second)
+        val done = t.copy(door = steps.associate { it.first to 1L })
+        assertEquals(0, Planner.doorLeft(done, s.house))
+    }
+
+    @Test fun buyingSomethingPutsItInThePackingList() {
+        var t = trip("weekend").copy(buy = listOf(BuyItem("b1", "Dog flea treatment", "Dog")))
+        t = Planner.buy(t, "b1", newId = id)
+        assertTrue(t.buy[0].bought)
+        assertEquals("Dog", t.lines.single { it.name == "Dog flea treatment" }.person)
+        t = Planner.buy(t, "b1", newId = id)
+        assertTrue(t.lines.none { it.name == "Dog flea treatment" })
+    }
+
+    @Test fun tickingRemembersWherePackingStopped() {
+        var t = trip("weekend").let { it.copy(lines = Planner.build(s, it, newId = id)) }
+        val l = t.lines.first { it.name == "Socks" }
+        t = Planner.tick(t, l.id, 5000L)
+        assertEquals("Clothes", t.resumeGroup)
+        assertEquals(5000L, t.lines.first { it.id == l.id }.packedAt)
+        t = Planner.tick(t, l.id, 6000L)
+        assertFalse(t.lines.first { it.id == l.id }.packed)
+    }
+
+    @Test fun countdownAndLeavingText() {
+        val t = trip("weekend")
+        assertEquals("Leaves tomorrow, 08:30", Format.leaves(t, today))
+        assertEquals("11 hours to go", Format.countdown(t, today * 1440 + 21 * 60 + 30))
+        assertNull(Format.countdown(t, (today - 5) * 1440))
+        assertEquals("0.6 kg", Format.kg(600))
+    }
+
+    // ---- Jobs ----
+
+    @Test fun jobsFollowConditionsAndTime() {
+        val t = trip("weekend", conds = setOf(Cond.DOG, Cond.DRIVING))
+        val now = (today - 20) * 1440L
+        val jobs = Jobs.forTrip(s, t, now)
+        assertTrue(jobs.none { it.cond == Cond.ABROAD })
+        assertTrue(jobs.any { it.text.startsWith("Book dog-friendly") })
+        assertTrue(jobs.any { it.key == "sweep:Stafford" })
+        assertEquals("job order is by time", jobs.sortedBy { it.dueAt }, jobs)
+        val abroad = Jobs.forTrip(s, t.copy(conds = setOf(Cond.ABROAD)), now)
+        assertTrue(abroad.any { it.text.startsWith("GHIC") })
+        assertEquals("Night before", Jobs.whenText(JobRule("x", "", 1, 20 * 60)))
+        assertEquals("4 weeks before", Jobs.whenText(JobRule("x", "", 28)))
+        assertEquals("3 months before", Jobs.whenText(JobRule("x", "", 90)))
+        assertEquals("When you book", Jobs.whenText(JobRule("x", "", JobRule.WHEN_YOU_BOOK)))
+    }
+
+    @Test fun jobStatesAndTicking() {
+        var t = trip("weekend", conds = setOf(Cond.DOG))
+        val nightBefore = (t.start - 1) * 1440 + 20 * 60
+        val charge = Jobs.forTrip(s, t, nightBefore - 60).first { it.text.startsWith("Charge everything") }
+        assertEquals(Jobs.State.TONIGHT, charge.state)
+        assertEquals(Jobs.State.DUE, Jobs.forTrip(s, t, nightBefore + 1).first { it.key == charge.key }.state)
+        t = Jobs.toggle(t, charge.key)
+        assertEquals(Jobs.State.DONE, Jobs.forTrip(s, t, nightBefore + 1).first { it.key == charge.key }.state)
+        val book = Jobs.forTrip(s, t, nightBefore).first { it.text.startsWith("Book dog") }
+        assertEquals(Jobs.State.MISSED, book.state)
+    }
+
+    @Test fun stillToPackNudge() {
+        var t = trip("weekend").let { it.copy(lines = Planner.build(s, it, newId = id)) }
+        assertEquals((t.start - 2) * 1440 + 19 * 60, Jobs.nudgeAt(t))
+        assertTrue(Jobs.nudgeText(t)!!.contains("still to pack for Lakes at Christmas"))
+        t.lines.filterNot { it.optional }.forEach { t = Planner.tick(t, it.id, 1) }
+        assertNull(Jobs.nudgeText(t))
+    }
+
+    // ---- Lists that learn ----
+
+    private fun reviewed(store: Store, unused: Set<String>, wished: List<String>, name: String = "Trip"): Store {
+        var t = trip("weekend").copy(id = name, name = name)
+        t = t.copy(lines = Planner.build(store, t, newId = id).map { it.copy(packed = !it.optional || it.name == "Smart trousers", used = it.name !in unused) })
+        return Evolve.review(store.withTrip(t), name, wished)
+    }
+
+    @Test fun unusedThreeTimesSuggestsOptional() {
+        var st = s
+        repeat(2) { st = reviewed(st, setOf("Jumpers"), emptyList(), "T$it") }
+        assertTrue(Evolve.suggestions(st, "weekend").none { it.name == "Jumpers" })
+        st = reviewed(st, setOf("Jumpers"), emptyList(), "T3")
+        val sug = Evolve.suggestions(st, "weekend").single { it.name == "Jumpers" }
+        assertEquals(Evolve.Kind.OPTIONAL, sug.kind)
+        assertEquals("Not used on the last 3 trips.", sug.why)
+        st = Evolve.accept(st, sug, today)
+        val l = st.list("weekend")!!
+        assertTrue(l.items.first { it.name == "Jumpers" }.optional)
+        assertEquals(2, l.version)
+        assertTrue(l.history.first().text.startsWith("Jumpers made optional"))
+        assertEquals(3, l.trips)
+        // Going back to version 1 is a new version, so nothing is lost.
+        st = Evolve.restore(st, "weekend", 1, today)
+        assertFalse(st.list("weekend")!!.items.first { it.name == "Jumpers" }.optional)
+        assertEquals(3, st.list("weekend")!!.version)
+    }
+
+    @Test fun wishesBecomeAddSuggestionsThatGoIntoTheList() {
+        var st = reviewed(s, emptySet(), listOf("Head torch"), "Lakes")
+        st = reviewed(st, emptySet(), listOf("Head torch", " "), "Peak District")
+        val sug = Evolve.suggestions(st, "weekend").single { it.kind == Evolve.Kind.ADD }
+        assertEquals("You wished you had it on 2 trips (Lakes, Peak District).", sug.why)
+        st = Evolve.accept(st, sug, today, newId = id)
+        assertTrue(st.list("weekend")!!.items.any { it.name == "Head torch" })
+        assertTrue(Evolve.suggestions(st, "weekend").none { it.kind == Evolve.Kind.ADD })
+    }
+
+    @Test fun keepAsIsAndNotForMeStopSuggestions() {
+        var st = s
+        repeat(3) { st = reviewed(st, setOf("Jumpers", "Pyjamas"), listOf("DVDs"), "T$it") }
+        val sugs = Evolve.suggestions(st, "weekend")
+        st = Evolve.keep(st, sugs.first { it.name == "Jumpers" })
+        st = Evolve.notForMe(st, "DVDs")
+        val left = Evolve.suggestions(st, "weekend").map { it.name }
+        assertFalse("Jumpers" in left)
+        assertFalse("DVDs" in left)
+        assertTrue("Pyjamas" in left)
+    }
+
+    @Test fun rarelyUsedOptionalThingsSuggestDropping() {
+        val l = s.list("weekend")!!.copy(usage = mapOf("smart trousers" to "100000"))
+        val sug = Evolve.suggestions(s.withList(l), "weekend").single { it.name == "Smart trousers" }
+        assertEquals(Evolve.Kind.DROP, sug.kind)
+        assertEquals("Used once in 6 trips.", sug.why)
+        val st = Evolve.accept(s.withList(l), sug, today)
+        assertTrue(st.list("weekend")!!.items.none { it.name == "Smart trousers" })
+    }
+
+    @Test fun reviewMarksTheTripDoneAndOnlyCountsPackedThings() {
+        var t = trip("weekend")
+        t = t.copy(lines = Planner.build(s, t, newId = id))
+        val st = Evolve.review(s.withTrip(t), t.id, listOf("Spare dog lead"))
+        assertTrue(st.trip(t.id)!!.reviewed)
+        assertTrue("nothing was packed, so nothing is counted", st.list("weekend")!!.usage.isEmpty())
+        assertEquals(Stage.DONE, Planner.stage(st.trip(t.id)!!, today))
+    }
+
+    // ---- Paste a list in ----
+
+    @Test fun pastedTextBecomesItemsWithGroups() {
+        val found = Paste.parse("Walking boots, waterproof jacket and trousers, 7 pairs socks, head torch, dog towels x2, slow cooker, tin opener")
+        assertEquals(listOf("Walking boots", "Waterproof jacket", "Waterproof trousers", "Socks", "Head torch", "Dog towels", "Slow cooker", "Tin opener"), found.map { it.name })
+        assertEquals(7, found.first { it.name == "Socks" }.qty)
+        assertEquals(2, found.first { it.name == "Dog towels" }.qty)
+        assertEquals("Foul weather", found.first { it.name == "Waterproof trousers" }.group)
+        assertEquals("Clothes", found.first { it.name == "Socks" }.group)
+        assertEquals("Dog", found.first { it.name == "Dog towels" }.group)
+        assertEquals("Kitchen", found.first { it.name == "Slow cooker" }.group)
+        assertEquals("Kit", found.first { it.name == "Head torch" }.group)
+    }
+
+    @Test fun pastedListsWithBulletsNumbersAndRepeats() {
+        val found = Paste.parse("- Passport\n• Phone charger (2)\n3. Tea and coffee\n[ ] passport\n two jumpers\n\n:")
+        assertEquals(listOf("Passport", "Phone charger", "Tea and coffee", "Jumpers"), found.map { it.name })
+        assertEquals(2, found[1].qty)
+        assertEquals(2, found[3].qty)
+        assertEquals("Documents", found[0].group)
+    }
+
+    // ---- Repeat checklists ----
+
+    @Test fun checklistTicksClearThemselvesAfterTheResetTime() {
+        val hour = 3_600_000L
+        var st = Checks.tick(s, "leave", "x1", 10 * hour)
+        st = Checks.tick(st, "leave", "x2", 11 * hour)
+        assertEquals(2, Checks.current(st, "leave", 12 * hour).ticks.size)
+        assertEquals(0, Checks.current(st, "leave", 24 * hour).ticks.size)
+        st = Checks.tick(st, "leave", "x1", 12 * hour)
+        assertEquals(setOf("x2"), Checks.current(st, "leave", 12 * hour).ticks.keys)
+        assertEquals(0, Checks.current(Checks.reset(st, "leave"), "leave", 12 * hour).ticks.size)
+    }
+
+    // ---- Backup and CSV ----
+
+    @Test fun backupRoundTrips() {
+        val t = trip("weekend").let { it.copy(lines = Planner.build(s, it, newId = id)) }
+        val st = s.withTrip(t)
+        assertEquals(st, Backup.decode(Backup.encode(st)))
+        assertEquals("BlueLiner-Kit-backup-2024-10-04.json", Backup.fileName(20_000))
+    }
+
+    @Test fun badBackupsAreRefusedPlainly() {
+        val e = runCatching { Backup.decode("{not json") }.exceptionOrNull()
+        assertEquals("This file isn't a BlueLiner Kit backup, or it's damaged.", e?.message)
+        val newer = Backup.encode(Store(version = 99))
+        assertTrue(runCatching { Backup.decode(newer) }.exceptionOrNull()!!.message!!.contains("newer version"))
+    }
+
+    @Test fun csvRoundTripsKitLists() {
+        val weird = s.list("weekend")!!.copy(items = listOf(Item("a", "Tea, \"proper\" bags", "Kitchen", qty = 2, weightG = 120, go = true)))
+        val csv = Backup.listsCsv(listOf(weird, s.list("dog")!!))
+        val back = Backup.readCsv(csv, id)
+        assertEquals(listOf("Weekend away", "Dog"), back.keys.toList())
+        val tea = back.getValue("Weekend away").single()
+        assertEquals("Tea, \"proper\" bags", tea.name)
+        assertEquals(2, tea.qty); assertEquals(120, tea.weightG); assertTrue(tea.go)
+        assertEquals(s.list("dog")!!.items.map { it.name }, back.getValue("Dog").map { it.name })
+    }
+
+    @Test fun lighterPackFilesImport() {
+        val csv = "Item Name,Category,desc,qty,weight,unit,url,price,worn,consumable\n" +
+            "Tent,Shelter,,1,1.2,kg,,,,\nSocks,Clothing,,2,50,g,,,Worn,\nPeanuts,Food,,1,4,oz,,,,consumable\n"
+        val back = Backup.readCsv(csv, id, defaultList = "Camping trip").getValue("Camping trip")
+        assertEquals(1200, back[0].weightG)
+        assertEquals("Shelter", back[0].group)
+        assertEquals("On me", back[1].bag)
+        assertEquals(113, back[2].weightG)
+    }
+
+    @Test fun csvWithoutAnItemColumnIsRefused() {
+        assertEquals("No column called Item or Name was found.", runCatching { Backup.readCsv("a,b\n1,2", id) }.exceptionOrNull()?.message)
+    }
+
+    @Test fun tripTextIsReadableWithoutTheApp() {
+        val t = trip("weekend").let { it.copy(lines = Planner.build(s, it, newId = id)) }
+        val text = Backup.tripText(Planner.tick(t, t.lines.first { it.name == "Socks" }.id, 1))
+        assertTrue(text.startsWith("Lakes at Christmas\n"))
+        assertTrue(text.contains("Stafford, then Irton"))
+        assertTrue(text.contains("[x] Socks x7"))
+        assertTrue(text.contains("(if you want)"))
+    }
+
+    // ---- Reports and donations ----
+
+    @Test fun reportReferencesAndFixes() {
+        val r = Reports.newId(kotlin.random.Random(1))
+        assertTrue(Reports.isId(r))
+        val sent = listOf(SentReport(r, "Problem", 1, "x"))
+        assertEquals("1.0.1", Reports.newlyFixed(sent, Reports.parseFixed(listOf("# c", "$r 1.0.1")))[0].fixedIn)
+    }
+
+    @Test fun donationPromptIsRare() {
+        assertFalse(Donations.shouldPrompt(13, 0, false, false))
+        assertTrue(Donations.shouldPrompt(14, 0, false, false))
+        assertFalse(Donations.shouldPrompt(30, 14, false, false))
+        assertFalse(Donations.shouldPrompt(99, 0, false, true))
+    }
+}

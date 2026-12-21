@@ -1,0 +1,30 @@
+# BlueLiner Kit: build spec for version 0.1
+
+Design agreed by Dave on 21 Dec 2026 from the clickable mock-up and the proposal (see the project's
+Kit proposal, "Features from rival apps" and "Why it works" sections). Free with donations.
+Tabs: Trips, Lists, Kit. Play title: "BlueLiner Kit: Packing Lists".
+
+## In 0.1
+
+| Area | What it does |
+| --- | --- |
+| Always list | Generic things that go into every trip by themselves; go items checked again at the door |
+| Plan a trip | Name, leave date and time, stops with nights, who's going (each person gets their own items; Dog and Shared once), activities, conditions (Wet, Cold, Hot, Driving, Dog, Abroad, Flying), washing day, saved lists; forecast link opens the Met Office (Kit stays offline) |
+| Packing | List, Bag, Room and Person views; per-night quantities with the reason shown; bag weights against limits; GO and NEW tags; cues; carry on from where you stopped; undo on every tick; add to this trip only; per-line options (bag, who, rename, remove, not for me); share or print as text |
+| To buy first | Items with who they're for and a by-date; ticking moves them into the packing list |
+| Before you go | Jobs at the right time before leaving (abroad, dog, driving, flying rules with sources), night-before and morning jobs, sweep per stop, return check; notifications with Done; still-to-pack nudge 2 days before |
+| Door check | Go items then house checks worded as end states; tick at the end or one at a time (look, point, say); every tick keeps its time; never blocks leaving |
+| Away and home | Leave-behind sweep per stop; return check with "lost or left" and where it was last ticked |
+| Review and lists that learn | Didn't use / used it, wished I had; suggestions (make optional, drop, add) only on yes; Keep as is; Not for me, never suggest again; versions with undo |
+| Lists | Packing lists, building blocks, condition and activity blocks (editable rules), repeat checklists with auto-reset; edit in place, move up or down, duplicate, rename, delete with undo, autocomplete from your own kit |
+| Paste a list in | Text or shared text to items with quantities and guessed groups; CSV and LighterPack import |
+| Kit tab | Everything you own once; change it and every list updates |
+| Backup | Daily backup to a chosen folder (last 7 kept), save and restore, CSV export |
+| Feedback, donations, app lock | As in every BlueLiner app |
+
+## Not in 0.1 yet (planned)
+
+- Door check when the phone joins the car's Bluetooth (v1, off by default): next test build.
+- Item photos, and a photo on the door check: next test build.
+- Drag to reorder (0.1 has Move up / Move down).
+- Version 1.1: serial numbers and photos, loans, expiry dates.
