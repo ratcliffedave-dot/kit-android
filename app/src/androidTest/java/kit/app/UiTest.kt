@@ -36,6 +36,12 @@ class UiTest {
     private var scenario: ActivityScenario<MainActivity>? = null
 
     private fun start(welcomed: Boolean = true, store: Store = Content.starter()) {
+        // Planning a trip asks for notification permission on Android 13+. Grant it here so the system
+        // dialog doesn't cover the app during the test (a real user sees the prompt once).
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+                .grantRuntimePermission(app.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         app.settings.welcomed = welcomed
         app.settings.appLock = false
         app.settings.packView = "LIST"
