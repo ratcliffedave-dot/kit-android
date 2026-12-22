@@ -33,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -171,11 +173,11 @@ fun condNote(conds: Set<Cond>): String = buildString {
 }
 
 @Composable
-fun Stepper(text: String, minus: () -> Unit, plus: () -> Unit) {
+fun Stepper(text: String, minus: () -> Unit, plus: () -> Unit, label: String = "") {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = minus, modifier = Modifier.heightIn(min = 48.dp).width(48.dp)) { Text("−", fontSize = 22.sp) }
+        TextButton(onClick = minus, modifier = Modifier.heightIn(min = 48.dp).width(48.dp).then(if (label.isBlank()) Modifier else Modifier.semantics { contentDescription = "Fewer $label" })) { Text("−", fontSize = 22.sp) }
         Text(text, fontSize = 15.sp, modifier = Modifier.width(76.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        TextButton(onClick = plus, modifier = Modifier.heightIn(min = 48.dp).width(48.dp)) { Text("+", fontSize = 22.sp) }
+        TextButton(onClick = plus, modifier = Modifier.heightIn(min = 48.dp).width(48.dp).then(if (label.isBlank()) Modifier else Modifier.semantics { contentDescription = "More $label" })) { Text("+", fontSize = 22.sp) }
     }
 }
 

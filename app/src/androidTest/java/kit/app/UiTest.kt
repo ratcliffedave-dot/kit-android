@@ -146,4 +146,33 @@ class UiTest {
             assertTrue("$tab bottom ${b.bottom} is below band top ${band.top}", b.bottom <= band.top)
         }
     }
+
+    /** Home emergency supplies: asks how long and who's at home, scales the amounts, and keeps ticks on step-up. */
+    @Test fun emergencyListAsksThenScalesAndKeepsTicks() {
+        start()
+        rule.onNodeWithContentDescription("Lists", substring = true).performClick()
+        rule.onNodeWithText("Home emergency supplies").performScrollTo().performClick()
+        rule.onNodeWithText("How long, and who's at home?").assertIsDisplayed()
+        rule.onNodeWithText("Work out the amounts").performScrollTo().performClick()
+        rule.waitForIdle()
+        fun list() = app.repo.store.value.list(kit.core.Emergency.LIST_ID)!!
+        fun water() = list().items.first { it.tid == "water" }
+        assertEquals("2 people, 3 days", 18, water().qty)
+        rule.onNodeWithText("Enough for 3 days: 2 people", substring = true).assertIsDisplayed()
+        rule.onAllNodesWithText("Be Ready", substring = true).onFirst().performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Bottled drinking water").performScrollTo().performClick()
+        rule.waitForIdle()
+        val n = list().items.size
+        rule.onNodeWithText("1 of $n done").performScrollTo().assertIsDisplayed()
+        // Step up to 3 weeks with a baby: the water tick stays and baby things appear.
+        rule.onNodeWithText("Change").performScrollTo().performClick()
+        rule.onNodeWithText("3 weeks").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("More babies").performScrollTo().performClick()
+        rule.onNodeWithText("Work out the amounts").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(126, water().qty)
+        assertTrue(list().items.any { it.tid == "nappies" && it.qty == 168 })
+        rule.onAllNodesWithText("BlueLiner Kit's own", substring = true).onFirst().performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("1 of ${list().items.size} done").performScrollTo().assertIsDisplayed()
+    }
 }

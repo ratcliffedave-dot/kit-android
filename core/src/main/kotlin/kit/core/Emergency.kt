@@ -22,10 +22,10 @@ object Emergency {
 
     /** The line under the list that says where the amounts come from. */
     fun credit(days: Int): String =
-        if (days == 3) "The 3-day list follows the UK government's Be Ready advice, including 3 litres of drinking water per person per day. BlueLiner Kit is not connected to the government."
+        if (days == 3) "The 3-day list follows the UK government's Be Ready checklist (GOV.UK/BeReady), including 3 litres of drinking water per person per day. Lines tagged \"Kit's extra\" and the amounts for cooking water, food, batteries and toiletries are BlueLiner Kit's own. BlueLiner Kit is not connected to the government."
         else "The ${lengthLabel(days)} amounts are BlueLiner Kit's own, scaled up from the 3-day Be Ready advice. They are not government advice, and BlueLiner Kit is not connected to the government."
 
-    private data class T(val tid: String, val name: String, val group: String, val per: String, val perDay: Double = 0.0, val perHead: Int = 0, val unit: String = "", val fixed: Int = 1)
+    private data class T(val tid: String, val name: String, val group: String, val per: String, val perDay: Double = 0.0, val perHead: Int = 0, val unit: String = "", val fixed: Int = 1, val own: Boolean = false)
 
     private const val WATER = "Water"
     private const val FOOD = "Food that needs no fridge or cooking"
@@ -39,35 +39,60 @@ object Emergency {
 
     val GROUPS = listOf(WATER, FOOD, LIGHT, POWER, PAPERS, AID, HYGIENE, BABY, PETS)
 
+    // Checked line by line against the Be Ready checklist PDF (GOV.UK, Oct 2026) on 22 Dec 2026.
+    // own = true: a BlueLiner Kit extra that the checklist doesn't list; shown with a "Kit's extra" tag.
     private val TEMPLATE = listOf(
         T("water", "Bottled drinking water", WATER, "person", perDay = 3.0, unit = "litres"),
         T("water-extra", "Extra water for cooking and washing", WATER, "person", perDay = 1.0, unit = "litres"),
-        T("food", "Tins with ring pulls, cereal bars, dried fruit, long-life drinks", FOOD, "person", perDay = 3.0, unit = "meals"),
-        T("opener", "Tin opener", FOOD, "home"),
+        T("food", "Long-life food that needs no fridge or cooking: tinned meat, fish or vegetables, dried fruit, nuts (food you'd usually eat)", FOOD, "person", perDay = 3.0, unit = "meals"),
+        T("opener", "Tin opener", FOOD, "home", own = true),
         T("torch", "Torch", LIGHT, "home"),
-        T("batteries", "Spare batteries", LIGHT, "home", perDay = 1.0 / 3, unit = "packs"),
-        T("blankets", "Warm blanket or sleeping bag", LIGHT, "person", perHead = 1),
-        T("layers", "Warm layers and a hat", LIGHT, "person", perHead = 1),
-        T("radio", "Wind-up or battery radio", POWER, "home"),
-        T("powerbank", "Power bank, kept charged", POWER, "home"),
-        T("cables", "Phone charging cables", POWER, "home"),
-        T("cash", "Cash in small notes", PAPERS, "home"),
-        T("docs", "Copies of important documents in a waterproof bag", PAPERS, "home"),
-        T("numbers", "Printed list of important phone numbers", PAPERS, "home"),
-        T("firstaid", "First aid kit", AID, "home"),
-        T("meds", "Prescription medicines", AID, "home", perDay = 1.0, unit = "days' supply"),
-        T("painkillers", "Painkillers", AID, "home"),
+        T("batteries", "Spare torch batteries", LIGHT, "home", perDay = 1.0 / 3, unit = "packs"),
+        T("blankets", "Blanket or sleeping bag", LIGHT, "person", perHead = 1),
+        T("layers", "Warm clothing", LIGHT, "person", perHead = 1),
+        T("radio", "FM radio (battery or wind-up)", POWER, "home"),
+        T("powerbank", "Power bank, charged", POWER, "home"),
+        T("cables", "Phone charging cables", POWER, "home", own = true),
+        T("cash", "Cash (a mix of coins and notes) and bank cards", PAPERS, "home"),
+        T("docs", "Copies of ID and important documents", PAPERS, "home"),
+        T("numbers", "Important phone numbers and information, such as regular medication and doses", PAPERS, "home"),
+        T("firstaid", "First aid kit or first aid items", AID, "home"),
+        T("meds", "Essential medication and medical supplies", AID, "home", perDay = 1.0, unit = "days' supply"),
+        T("painkillers", "Painkillers", AID, "home", own = true),
         T("sanitiser", "Hand sanitiser", HYGIENE, "home", perDay = 1.0 / 7, unit = "bottles"),
-        T("loo", "Toilet roll", HYGIENE, "person", perDay = 0.5, unit = "rolls"),
         T("wipes", "Wet wipes", HYGIENE, "person", perDay = 1.0 / 3, unit = "packs"),
-        T("binbags", "Bin bags for rubbish", HYGIENE, "home", perDay = 0.5, unit = "bags"),
+        T("bathroom", "Hygiene and bathroom products: soap, toothpaste, sanitary products", HYGIENE, "home"),
+        T("loo", "Toilet roll", HYGIENE, "person", perDay = 0.5, unit = "rolls"),
+        T("binbags", "Bin bags for rubbish", HYGIENE, "home", perDay = 0.5, unit = "bags", own = true),
+        T("babymilk", "Baby formula, ready-made (\"ready-to-feed\") is best, as you may not be able to boil water", BABY, "baby", perDay = 1.0, unit = "days' supply"),
         T("nappies", "Nappies", BABY, "baby", perDay = 8.0),
-        T("babymilk", "Baby milk or food", BABY, "baby", perDay = 1.0, unit = "days' supply"),
         T("babywipes", "Baby wipes", BABY, "baby", perDay = 1.0 / 3, unit = "packs"),
         T("petfood", "Pet food", PETS, "pet", perDay = 2.0, unit = "meals"),
-        T("petwater", "Water for pets", PETS, "pet", perDay = 1.0, unit = "litres"),
-        T("petkit", "Lead or carrier, and pet medicines", PETS, "pet", perHead = 1),
+        T("petwater", "Bottled water for pets", PETS, "pet", perDay = 1.0, unit = "litres"),
+        T("petkit", "Lead or carrier, and pet medicines", PETS, "pet", perHead = 1, own = true),
     )
+
+    /** Names used before the Be Ready check, so a list made with them picks up the new wording. */
+    private val OLD_NAMES = mapOf(
+        "food" to "Tins with ring pulls, cereal bars, dried fruit, long-life drinks",
+        "batteries" to "Spare batteries",
+        "blankets" to "Warm blanket or sleeping bag",
+        "layers" to "Warm layers and a hat",
+        "radio" to "Wind-up or battery radio",
+        "powerbank" to "Power bank, kept charged",
+        "cash" to "Cash in small notes",
+        "docs" to "Copies of important documents in a waterproof bag",
+        "numbers" to "Printed list of important phone numbers",
+        "firstaid" to "First aid kit",
+        "meds" to "Prescription medicines",
+        "babymilk" to "Baby milk or food",
+        "petwater" to "Water for pets",
+    )
+
+    private val OWN = TEMPLATE.filter { it.own }.map { it.tid }.toSet()
+
+    /** True for a ready-made line that is a BlueLiner Kit extra, not on the Be Ready checklist. */
+    fun isExtra(i: Item) = i.tid in OWN
 
     private fun count(per: String, s: Setup) = when (per) {
         "person" -> s.people
@@ -95,7 +120,8 @@ object Emergency {
             LIST_ID, "Home emergency supplies", ListKind.CHECKLIST, resetHours = 0, order = 12,
             history = listOf(Change(1, 0, "Ready-made list from BlueLiner Kit")), emergency = s,
         )
-        return resize(l, s, newId)
+        // Not asked yet: the screen shows the length and household questions the first time it opens.
+        return resize(l, s, newId).copy(emergency = s.copy(asked = false))
     }
 
     /**
@@ -109,7 +135,8 @@ object Emergency {
         val out = ArrayList<Item>()
         for (t in TEMPLATE) {
             if (t.tid in removed || count(t.per, s) <= 0) continue
-            val base = byTid[t.tid] ?: Item(newId(), t.name, t.group, qty = t.fixed, unit = t.unit, per = t.per, perDay = t.perDay, perHead = t.perHead, tid = t.tid)
+            val had = byTid[t.tid]?.let { if (it.name == OLD_NAMES[t.tid]) it.copy(name = t.name) else it }
+            val base = had ?: Item(newId(), t.name, t.group, qty = t.fixed, unit = t.unit, per = t.per, perDay = t.perDay, perHead = t.perHead, tid = t.tid)
             out += base.copy(qty = amount(base, s))
         }
         out += l.items.filter { it.tid.isBlank() }

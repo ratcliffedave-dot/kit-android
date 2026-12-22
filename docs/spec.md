@@ -29,6 +29,7 @@ Tabs: Trips, Lists, Kit. Play title: "BlueLiner Kit: Packing Lists".
 - Only used-up things grow with the length; torch, blankets and so on stay the same. Stepping up keeps ticks, renames and added items; ready-made lines taken off stay off. Ticks never reset by themselves.
 - Wording: only the 3-day list is credited to the UK government's Be Ready advice. 7 days and 3 weeks are labelled as BlueLiner Kit's own amounts, and the app says it is not connected to the government.
 - Existing installs get an "Add: Home emergency supplies" row in Lists.
+- 0.1.3: checked line by line against the Be Ready checklist PDF Dave supplied (22 Dec). Wording now follows it (cash as coins, notes and cards; FM radio; ready-to-feed formula; hygiene and bathroom products; phone numbers with medication and doses). Lines not on the checklist (tin opener, cables, painkillers, bin bags, pet lead/carrier) carry a "Kit's extra" tag. Lists made with the old wording pick up the new names unless the user renamed them.
 - Later (v1.1): expiry dates and a six-monthly check reminder.
 
 ## Not in 0.1 yet (planned)

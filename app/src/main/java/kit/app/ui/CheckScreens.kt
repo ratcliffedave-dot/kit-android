@@ -322,7 +322,7 @@ fun CheckScreen(a: AppState, id: String) {
                 if (l.emergency != null && i.group != group) { group = i.group; GroupHead(i.group.ifBlank { "Other" }) }
                 val at = run.ticks[i.id]
                 val amount = if (l.emergency != null) kit.core.Emergency.amountText(i).ifBlank { null } else null
-                TickRow(i.name, listOfNotNull(amount, at?.let { "Ticked ${clock(it)}" }).joinToString(" · ").ifBlank { null }, at != null) { a.repo.update { Checks.tick(it, id, i.id, a.now()) } }
+                TickRow(i.name, listOfNotNull(amount, at?.let { "Ticked ${clock(it)}" }).joinToString(" · ").ifBlank { null }, at != null, tag = if (l.emergency != null && kit.core.Emergency.isExtra(i)) "Kit's extra" else null) { a.repo.update { Checks.tick(it, id, i.id, a.now()) } }
             }
             l.emergency?.let { e -> Note(kit.core.Emergency.credit(e.days), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
             VSpace(16)
@@ -366,9 +366,9 @@ private fun EmergencySetupCard(a: AppState, l: kit.core.KitList, e: kit.core.Eme
                 VSpace(8)
                 Segments(kit.core.Emergency.LENGTHS.map { kit.core.Emergency.lengthLabel(it) }, kit.core.Emergency.LENGTHS.indexOf(days).coerceAtLeast(0)) { days = kit.core.Emergency.LENGTHS[it] }
                 VSpace(8)
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("People", Modifier.weight(1f)); Stepper("$people", { if (people > 1) people-- }, { people++ }) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Babies", Modifier.weight(1f)); Stepper("$babies", { if (babies > 0) babies-- }, { babies++ }) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Pets", Modifier.weight(1f)); Stepper("$pets", { if (pets > 0) pets-- }, { pets++ }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("People", Modifier.weight(1f)); Stepper("$people", { if (people > 1) people-- }, { people++ }, "people") }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Babies", Modifier.weight(1f)); Stepper("$babies", { if (babies > 0) babies-- }, { babies++ }, "babies") }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Pets", Modifier.weight(1f)); Stepper("$pets", { if (pets > 0) pets-- }, { pets++ }, "pets") }
                 VSpace(8)
                 BigButton("Work out the amounts") {
                     val before = a.repo.store.value

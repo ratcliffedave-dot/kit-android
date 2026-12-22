@@ -442,4 +442,28 @@ class CoreTest {
         assertEquals("27 litres", Emergency.amountText(Item("a", "Water", qty = 27, unit = "litres")))
         assertTrue(Content.starter().list(Emergency.LIST_ID) != null)
     }
+
+    @Test fun threeDayListMatchesTheBeReadyChecklist() {
+        val l = Emergency.newList(Emergency.Setup(3, people = 1, babies = 1, pets = 1)) { Ids.new() }
+        val names = l.items.joinToString("\n") { it.name }
+        // Every line of the Be Ready checklist (Oct 2026) has a line in the list.
+        listOf("Bottled drinking water", "cooking and washing", "tinned meat, fish or vegetables, dried fruit, nuts",
+            "Hand sanitiser", "Wet wipes", "bathroom products", "Torch", "batteries", "sleeping bag", "Warm clothing",
+            "FM radio (battery or wind-up)", "Power bank, charged", "coins and notes) and bank cards", "Copies of ID",
+            "medication and doses", "First aid", "Essential medication and medical supplies", "Baby formula", "ready-to-feed",
+            "Nappies", "Baby wipes", "Pet food", "Bottled water for pets").forEach { assertTrue(it, names.contains(it)) }
+        assertEquals(9, qty(l, "water"))
+        val extras = l.items.filter { Emergency.isExtra(it) }.map { it.tid }.toSet()
+        assertEquals(setOf("opener", "cables", "painkillers", "binbags", "petkit"), extras)
+    }
+
+    @Test fun oldWordingIsUpdatedButUserRenamesAreKept() {
+        val old = Emergency.newList(Emergency.Setup(3, people = 1)) { Ids.new() }
+        val l = old.copy(items = old.items.map {
+            when (it.tid) { "cash" -> it.copy(name = "Cash in small notes"); "torch" -> it.copy(name = "Head torch"); else -> it }
+        })
+        val r = Emergency.resize(l, Emergency.Setup(3, people = 1))
+        assertEquals("Cash (a mix of coins and notes) and bank cards", r.items.first { it.tid == "cash" }.name)
+        assertEquals("Head torch", r.items.first { it.tid == "torch" }.name)
+    }
 }
