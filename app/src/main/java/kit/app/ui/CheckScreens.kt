@@ -305,6 +305,7 @@ fun CheckScreen(a: AppState, id: String) {
                 VSpace(8)
                 Text("$done of ${l.items.size} done", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
+            l.emergency?.let { e -> EmergencySetupCard(a, l, e) }
             if (stepMode) {
                 val cur = l.items.firstOrNull { it.id !in run.ticks }
                 if (cur != null) Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(18.dp), modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
@@ -316,10 +317,14 @@ fun CheckScreen(a: AppState, id: String) {
                 }
                 VSpace(12)
             }
+            var group = "\u0000"
             l.items.forEach { i ->
+                if (l.emergency != null && i.group != group) { group = i.group; GroupHead(i.group.ifBlank { "Other" }) }
                 val at = run.ticks[i.id]
-                TickRow(i.name, at?.let { "Ticked ${clock(it)}" }, at != null) { a.repo.update { Checks.tick(it, id, i.id, a.now()) } }
+                val amount = if (l.emergency != null) kit.core.Emergency.amountText(i).ifBlank { null } else null
+                TickRow(i.name, listOfNotNull(amount, at?.let { "Ticked ${clock(it)}" }).joinToString(" · ").ifBlank { null }, at != null) { a.repo.update { Checks.tick(it, id, i.id, a.now()) } }
             }
+            l.emergency?.let { e -> Note(kit.core.Emergency.credit(e.days), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
             VSpace(16)
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LineButton("Reset all", Modifier.weight(1f)) {
@@ -330,6 +335,48 @@ fun CheckScreen(a: AppState, id: String) {
                 androidx.compose.material3.Button(onClick = { a.go(Screen.ListPage(id)) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Edit list") }
             }
             Note(if (l.resetHours > 0) "Auto-reset: when you open it ${l.resetHours} hours after the last tick." else "Ticks stay until you reset them.", Modifier.padding(16.dp))
+        }
+    }
+}
+
+/**
+ * How long and for whom the home emergency supplies are. Asked the first time; after that one line with Change.
+ * Stepping up from 3 days keeps everything already ticked.
+ */
+@Composable
+private fun EmergencySetupCard(a: AppState, l: kit.core.KitList, e: kit.core.Emergency.Setup) {
+    var open by remember { mutableStateOf(!e.asked) }
+    var days by remember { mutableStateOf(e.days) }
+    var people by remember { mutableStateOf(e.people) }
+    var babies by remember { mutableStateOf(e.babies) }
+    var pets by remember { mutableStateOf(e.pets) }
+    val who = listOfNotNull(kit.core.Planner.plural(e.people, "person").replace("persons", "people"),
+        if (e.babies > 0) kit.core.Planner.plural(e.babies, "baby").replace("babys", "babies") else null,
+        if (e.pets > 0) kit.core.Planner.plural(e.pets, "pet") else null).joinToString(", ")
+    Panel(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Column {
+            if (!open) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Enough for ${kit.core.Emergency.lengthLabel(e.days)}: $who", fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change", fontWeight = FontWeight.Bold) }
+                }
+            } else {
+                Text("How long, and who's at home?", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Note("Start with 3 days and step up later: what you've ticked stays ticked.")
+                VSpace(8)
+                Segments(kit.core.Emergency.LENGTHS.map { kit.core.Emergency.lengthLabel(it) }, kit.core.Emergency.LENGTHS.indexOf(days).coerceAtLeast(0)) { days = kit.core.Emergency.LENGTHS[it] }
+                VSpace(8)
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("People", Modifier.weight(1f)); Stepper("$people", { if (people > 1) people-- }, { people++ }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Babies", Modifier.weight(1f)); Stepper("$babies", { if (babies > 0) babies-- }, { babies++ }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Pets", Modifier.weight(1f)); Stepper("$pets", { if (pets > 0) pets-- }, { pets++ }) }
+                VSpace(8)
+                BigButton("Work out the amounts") {
+                    val before = a.repo.store.value
+                    a.repo.update { st -> st.list(l.id)?.let { st.withList(kit.core.Emergency.resize(it, kit.core.Emergency.Setup(days, people, babies, pets))) } ?: st }
+                    open = false
+                    a.sayUndo("Amounts set for ${kit.core.Emergency.lengthLabel(days)}", before)
+                }
+            }
         }
     }
 }

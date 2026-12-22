@@ -42,6 +42,16 @@ data class Item(
     /** Optional items are listed under "If you want" and never count against you. */
     val optional: Boolean = false,
     val weightG: Int = 0,
+    /** Shown after the amount, such as "litres" (home emergency supplies). */
+    val unit: String = "",
+    /** Home emergency supplies: who it scales with ("person", "baby", "pet", "home"); blank = a fixed amount. */
+    val per: String = "",
+    /** Used up: amount per [per] per day, so it grows with the number of days. */
+    val perDay: Double = 0.0,
+    /** Not used up: how many per [per] (blankets per person), whatever the length. */
+    val perHead: Int = 0,
+    /** The ready-made line this came from, so the amounts can be worked out again. */
+    val tid: String = "",
 )
 
 /** A line in a list's change history ("v6: Head torch added"). */
@@ -80,6 +90,8 @@ data class KitList(
     /** Repeat checklists: clear the ticks when opened this many hours after the last tick. */
     val resetHours: Int = 12,
     val order: Int = 0,
+    /** Home emergency supplies: how long and for whom. Null for every other list. */
+    val emergency: Emergency.Setup? = null,
 )
 
 /** A bag, and its weight limit if it has one (airline limits). */

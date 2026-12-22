@@ -205,5 +205,5 @@ object Content {
     }
 
     /** The first-run data: ready-made lists to change, the Always list and nothing else. */
-    fun starter(): Store = Store(lists = lists, always = always)
+    fun starter(): Store = Store(lists = lists + Emergency.newList(newId = { "e${++m}" }), always = always)
 }

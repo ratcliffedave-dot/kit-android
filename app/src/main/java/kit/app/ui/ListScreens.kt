@@ -76,7 +76,12 @@ fun ListsScreen(a: AppState) {
             }
             GroupHead("Repeat checklists")
             s.lists.filter { it.kind == ListKind.CHECKLIST }.sortedBy { it.order }.forEach { l ->
-                MenuRow(l.name, "${Planner_plural(l.items.size, "item")} · resets itself") { a.go(Screen.Check(l.id)) }
+                val e = l.emergency
+                MenuRow(l.name, if (e != null) "Enough for ${kit.core.Emergency.lengthLabel(e.days)} · ${Planner_plural(l.items.size, "item")}" else "${Planner_plural(l.items.size, "item")} · resets itself") { a.go(Screen.Check(l.id)) }
+            }
+            if (s.list(kit.core.Emergency.LIST_ID) == null) MenuRow("Add: Home emergency supplies", "Ready-made list for 3 days, 7 days or 3 weeks, for everyone at home") {
+                a.repo.update { it.withList(kit.core.Emergency.newList().copy(order = it.lists.size)) }
+                a.go(Screen.Check(kit.core.Emergency.LIST_ID))
             }
             GroupHead("More")
             MenuRow("Paste a list in", "Joining instructions, notes, old lists") { a.go(Screen.Import(null)) }
@@ -135,7 +140,7 @@ fun ListPageScreen(a: AppState, id: String) {
             l.items.sortedBy { it.group }.let { if (l.kind == ListKind.CHECKLIST) l.items else it }.forEach { i ->
                 if (l.kind != ListKind.CHECKLIST && i.group != group) { group = i.group; GroupHead(i.group.ifBlank { "Other" }) }
                 MenuRow(
-                    i.name + if (i.perNight) " (per night)" else if (i.qty > 1) " × ${i.qty}" else "",
+                    i.name + if (i.unit.isNotBlank()) " · ${kit.core.Emergency.amountText(i)}" else if (i.perNight) " (per night)" else if (i.qty > 1) " × ${i.qty}" else "",
                     listOfNotNull(i.bag.ifBlank { null }, if (i.go) "Go item" else null, if (i.optional) "If you want" else null, i.cue.ifBlank { null }?.let { "Cue: $it" },
                         if (i.weightG > 0) Format.kg(i.weightG) else null).joinToString(" · ").ifBlank { null },
                 ) { editing = i }
@@ -214,7 +219,11 @@ fun ListPageScreen(a: AppState, id: String) {
     }
     editing?.let { i ->
         ItemDialog(i, s, onSave = { n -> setItems(l.items.map { if (it.id == i.id) n else it }, "Changed: ${n.name}") },
-            onDelete = { setItems(l.items.filterNot { it.id == i.id }, "Taken off: ${i.name}") },
+            onDelete = {
+                setItems(l.items.filterNot { it.id == i.id }, "Taken off: ${i.name}")
+                // A ready-made emergency line stays off when the amounts are worked out again.
+                if (i.tid.isNotBlank()) a.repo.update { st -> st.list(id)?.let { st.withList(it.copy(kept = it.kept + "removed:${i.tid}")) } ?: st }
+            },
             onMove = { by ->
                 val idx = l.items.indexOfFirst { it.id == i.id }; val to = (idx + by).coerceIn(0, l.items.lastIndex)
                 if (to != idx) a.repo.update { st -> st.withList(l.copy(items = l.items.toMutableList().apply { add(to, removeAt(idx)) })) }

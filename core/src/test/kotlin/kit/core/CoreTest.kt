@@ -385,4 +385,61 @@ class CoreTest {
         // Old backups without a place still load.
         assertEquals("", Backup.decode(Backup.encode(Store(trips = listOf(Trip("t", "T", 1, stops = listOf(Stop("A"))))))).trips[0].stops[0].place)
     }
+
+    // ---- Home emergency supplies ----
+
+    private fun qty(l: KitList, tid: String) = l.items.firstOrNull { it.tid == tid }?.qty
+
+    @Test fun emergencyAmountsScaleWithLengthAndHousehold() {
+        var n = 0
+        val three = Emergency.newList(Emergency.Setup(3, people = 2)) { "x${++n}" }
+        assertEquals("3 litres per person per day", 18, qty(three, "water"))
+        assertEquals(1, qty(three, "torch"))
+        assertEquals(2, qty(three, "blankets"))
+        assertNull("no baby, no baby things", qty(three, "nappies"))
+        assertNull(qty(three, "petfood"))
+        assertEquals(0, three.resetHours)
+        assertEquals(Emergency.GROUPS.take(7).toSet(), three.items.map { it.group }.toSet())
+        val week = Emergency.resize(three, Emergency.Setup(7, people = 2, babies = 1, pets = 1))
+        assertEquals(42, qty(week, "water"))
+        assertEquals("only used-up things grow", 2, qty(week, "blankets"))
+        assertEquals(1, qty(week, "torch"))
+        assertEquals(56, qty(week, "nappies"))
+        assertEquals(14, qty(week, "petfood"))
+        val weeks3 = Emergency.resize(week, Emergency.Setup(21, people = 1))
+        assertEquals(63, qty(weeks3, "water"))
+        assertEquals(7, qty(weeks3, "batteries"))
+        assertNull(qty(weeks3, "nappies"))
+    }
+
+    @Test fun steppingUpKeepsTicksEditsAndAddedThings() {
+        var n = 0
+        var l = Emergency.newList(Emergency.Setup(3, people = 2)) { "x${++n}" }
+        val water = l.items.first { it.tid == "water" }
+        l = l.copy(items = l.items.map { if (it.tid == "torch") it.copy(name = "Head torch") else it } + Item("mine", "Camping stove"))
+        l = Emergency.remove(l, l.items.first { it.tid == "radio" }.id)
+        var st = s.withList(l)
+        st = Checks.tick(st, Emergency.LIST_ID, water.id, 1000)
+        val bigger = Emergency.resize(st.list(Emergency.LIST_ID)!!, Emergency.Setup(21, people = 2))
+        st = st.withList(bigger)
+        assertEquals("same item, so the tick stays", water.id, bigger.items.first { it.tid == "water" }.id)
+        assertTrue(water.id in Checks.current(st, Emergency.LIST_ID, 10L * 24 * 3_600_000).ticks)
+        assertEquals(126, qty(bigger, "water"))
+        assertEquals("Head torch", bigger.items.first { it.tid == "torch" }.name)
+        assertTrue(bigger.items.any { it.name == "Camping stove" })
+        assertNull("taken off stays off", qty(bigger, "radio"))
+        assertEquals(21, bigger.emergency!!.days)
+    }
+
+    @Test fun onlyThreeDaysIsCreditedToBeReady() {
+        assertTrue(Emergency.credit(3).contains("Be Ready"))
+        assertTrue(Emergency.credit(3).contains("not connected to the government"))
+        listOf(7, 21).forEach { d ->
+            val c = Emergency.credit(d)
+            assertTrue(c.contains("BlueLiner Kit's own"))
+            assertTrue(c.contains("not government advice"))
+        }
+        assertEquals("27 litres", Emergency.amountText(Item("a", "Water", qty = 27, unit = "litres")))
+        assertTrue(Content.starter().list(Emergency.LIST_ID) != null)
+    }
 }

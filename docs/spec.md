@@ -22,6 +22,15 @@ Tabs: Trips, Lists, Kit. Play title: "BlueLiner Kit: Packing Lists".
 | Backup | Daily backup to a chosen folder (last 7 kept), save and restore, CSV export |
 | Feedback, donations, app lock | As in every BlueLiner app |
 
+## In 0.1.2: home emergency supplies (agreed by Dave, 22 Dec 2026)
+- Ready-made checklist "Home emergency supplies" with a choice of 3 days, 7 days or 3 weeks, and how many people, babies and pets.
+- Groups: water; food that needs no fridge or cooking; light and warmth; radio and power; cash, documents and phone numbers; first aid and medicines; hygiene; baby; pets (baby and pet groups only when needed).
+- Drinking water 3 litres per person per day (9, 21 or 63 litres each), plus 1 litre each a day for cooking and washing.
+- Only used-up things grow with the length; torch, blankets and so on stay the same. Stepping up keeps ticks, renames and added items; ready-made lines taken off stay off. Ticks never reset by themselves.
+- Wording: only the 3-day list is credited to the UK government's Be Ready advice. 7 days and 3 weeks are labelled as BlueLiner Kit's own amounts, and the app says it is not connected to the government.
+- Existing installs get an "Add: Home emergency supplies" row in Lists.
+- Later (v1.1): expiry dates and a six-monthly check reminder.
+
 ## Not in 0.1 yet (planned)
 
 - Door check when the phone joins the car's Bluetooth (v1, off by default): next test build.
