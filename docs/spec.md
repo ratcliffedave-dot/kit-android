@@ -32,6 +32,13 @@ Tabs: Trips, Lists, Kit. Play title: "BlueLiner Kit: Packing Lists".
 - 0.1.3: checked line by line against the Be Ready checklist PDF Dave supplied (22 Dec). Wording now follows it (cash as coins, notes and cards; FM radio; ready-to-feed formula; hygiene and bathroom products; phone numbers with medication and doses). Lines not on the checklist (tin opener, cables, painkillers, bin bags, pet lead/carrier) carry a "Kit's extra" tag. Lists made with the old wording pick up the new names unless the user renamed them.
 - Later (v1.1): expiry dates and a six-monthly check reminder.
 
+## In 0.1.4: feature tips trial (Dave chose 26 Dec 2026 to try them in Kit first)
+- Trial rules M16 to M21 of the Feature discovery guide (https://claude.ai/artifact/GeZ9iBDjbYY85NfoQTMFCZ).
+- Three tips, each beside its control after a clear sign: three things typed in a row on a list (Paste a list in); a second door check finished with Confirm at the end (One at a time, shown after the check is done); a packing list using two or more bags, before anything is packed (Pack by bag).
+- Limits: one tip a day; each tip shown on two days at most; never again once used or closed (Not now closes it); never mid-job; never on the same visit as the donation card.
+- Menu > "What this app can do": every feature in one line named by its result, Try it, a tick once used, closed tips noted. No percentage, badge or reminder.
+- Settings > "Show tips" switch. Everything about tips is kept on the phone only.
+
 ## Not in 0.1 yet (planned)
 
 - Door check when the phone joins the car's Bluetooth (v1, off by default): next test build.

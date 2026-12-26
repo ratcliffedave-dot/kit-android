@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kit.app.ui.AboutScreen
+import kit.app.ui.FeaturesScreen
 import kit.app.ui.AlwaysScreen
 import kit.app.ui.BackupScreen
 import kit.app.ui.BrandFrame
@@ -172,6 +173,7 @@ class MainActivity : FragmentActivity() {
                 Screen.Report -> ReportScreen(a)
                 Screen.Donate -> DonateScreen(a, this@MainActivity)
                 Screen.About -> AboutScreen(a)
+                Screen.Features -> FeaturesScreen(a)
                 Screen.Welcome -> WelcomeScreen(a)
             }
             SnackbarHost(a.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp))

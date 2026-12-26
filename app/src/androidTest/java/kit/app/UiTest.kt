@@ -35,7 +35,7 @@ class UiTest {
     private val app: KitApp get() = ApplicationProvider.getApplicationContext()
     private var scenario: ActivityScenario<MainActivity>? = null
 
-    private fun start(welcomed: Boolean = true, store: Store = Content.starter()) {
+    private fun start(welcomed: Boolean = true, store: Store = Content.starter(), tips: kit.core.Tips.State = kit.core.Tips.State(on = false)) {
         // Planning a trip asks for notification permission on Android 13+. Grant it here so the system
         // dialog doesn't cover the app during the test (a real user sees the prompt once).
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -45,6 +45,9 @@ class UiTest {
         app.settings.welcomed = welcomed
         app.settings.appLock = false
         app.settings.packView = "LIST"
+        app.settings.stepByStep = false
+        app.settings.tips = tips
+        app.settings.confirmDoorChecks = emptySet()
         app.repo.replace(store)
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
@@ -174,5 +177,38 @@ class UiTest {
         assertTrue(list().items.any { it.tid == "nappies" && it.qty == 168 })
         rule.onAllNodesWithText("BlueLiner Kit's own", substring = true).onFirst().performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("1 of ${list().items.size} done").performScrollTo().assertIsDisplayed()
+    }
+
+    /** Tips trial (rules M16 to M21): three things typed in a row brings the paste tip; Not now closes it for good. */
+    @Test fun pasteTipAfterThreeTypedAndNotNowClosesIt() {
+        start(tips = kit.core.Tips.State())
+        rule.onNodeWithContentDescription("Lists", substring = true).performClick()
+        rule.onNodeWithText("Weekend away").performClick()
+        listOf("Kettle", "Mugs", "Teabags").forEachIndexed { n, thing ->
+            rule.onNodeWithTag("tip-paste").assertDoesNotExist()
+            rule.onNodeWithTag("add-thing-field").performScrollTo().performTextInput(thing)
+            rule.onNodeWithTag("add-thing").performClick()
+            rule.waitForIdle()
+        }
+        rule.onNodeWithTag("tip-paste").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Not now").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("tip-paste").assertDoesNotExist()
+        assertTrue("closed for good", kit.core.Tips.PASTE in app.settings.tips.closed)
+        assertTrue(Repo.today() in app.settings.tips.shownOn[kit.core.Tips.PASTE].orEmpty())
+    }
+
+    /** The "What this app can do" page lists closed tips, and Settings has a Show tips switch kept on the phone. */
+    @Test fun featuresPageAndShowTipsSwitch() {
+        start(tips = kit.core.Tips.State(closed = setOf(kit.core.Tips.PASTE)))
+        rule.onNodeWithContentDescription("Menu").performClick()
+        rule.onNodeWithText("What this app can do").performScrollTo().performClick()
+        rule.onNodeWithText("You closed this tip; it's here if you want it").performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithText("Try it").onFirst().assertIsDisplayed()
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithText("Settings").performScrollTo().performClick()
+        rule.onNodeWithText("Show tips").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertTrue("switch is off", !app.settings.showTips)
     }
 }

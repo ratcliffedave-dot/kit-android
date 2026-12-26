@@ -43,6 +43,8 @@ sealed interface Screen {
     data object Report : Screen
     data object Donate : Screen
     data object About : Screen
+    /** "What this app can do": every feature in one line, with Try it (rule M18). */
+    data object Features : Screen
     data object Welcome : Screen
 }
 
@@ -82,4 +84,17 @@ class AppState(val app: KitApp, val scope: CoroutineScope, val billing: Billing)
     fun trip(id: String, change: (Trip) -> Trip) = repo.update { s -> s.trip(id)?.let { s.withTrip(change(it)) } ?: s }
 
     fun now() = System.currentTimeMillis()
+
+    /** Set when the donation card shows, so no tip appears on the same visit (rule M17). */
+    val donationThisVisit = mutableStateOf(false)
+
+    /** Tips state, kept on the phone; a copy here so screens update when it changes. */
+    val tips = mutableStateOf(app.settings.tips)
+
+    fun setTips(change: (kit.core.Tips.State) -> kit.core.Tips.State) {
+        tips.value = change(tips.value); settings.tips = tips.value
+    }
+
+    /** Marks a feature as used: its tip never shows again and it is ticked on the "What this app can do" page. */
+    fun usedFeature(id: String) { if (id !in tips.value.used) setTips { kit.core.Tips.use(it, id) } }
 }

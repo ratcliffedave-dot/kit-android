@@ -60,6 +60,10 @@ fun DoorScreen(a: AppState, id: String) {
     val steps = Planner.doorSteps(t, s.house)
     val left = steps.count { it.first !in t.door }
     fun mark(key: String) = a.trip(id) { it.copy(door = if (key in it.door) it.door - key else it.door + (key to a.now())) }
+    // A door check finished with "Confirm at the end" counts towards the One at a time tip (shown only once it's done).
+    androidx.compose.runtime.LaunchedEffect(left, stepMode) {
+        if (left == 0 && steps.isNotEmpty() && !stepMode && id !in a.settings.confirmDoorChecks) a.settings.confirmDoorChecks = a.settings.confirmDoorChecks + id
+    }
 
     Column(Modifier.fillMaxSize()) {
         Header("Door check", "Last thing before you leave", onBack = { a.back() })
@@ -79,8 +83,12 @@ fun DoorScreen(a: AppState, id: String) {
                         t.door[steps.lastOrNull()?.first]?.let { Text("${steps.last().second} at ${clock(it)}. If you wonder later, it's here.", fontSize = 15.sp) }
                     }
                 }
+                if (left == 0) TipCard(a, kit.core.Tips.ONE_AT_A_TIME, kit.core.Tips.wantsOneAtATime(a.settings.confirmDoorChecks.size + (if (id in a.settings.confirmDoorChecks) 0 else 1), stepMode)) {
+                    stepMode = true; a.settings.stepByStep = true
+                    a.say("Next door check goes one at a time. Switch back here any time.")
+                }
                 VSpace(12)
-                Segments(listOf("Confirm at the end", "One at a time"), if (stepMode) 1 else 0) { stepMode = it == 1; a.settings.stepByStep = stepMode }
+                Segments(listOf("Confirm at the end", "One at a time"), if (stepMode) 1 else 0) { stepMode = it == 1; a.settings.stepByStep = stepMode; if (stepMode) a.usedFeature(kit.core.Tips.ONE_AT_A_TIME) }
                 Note(if (stepMode) "Look at each one, point at it and say it out loud. It takes seconds and stops the tick on autopilot." else "Do the jobs from memory, then tick each one to confirm. Each tick keeps its time.", Modifier.padding(top = 8.dp))
             }
             if (stepMode) {

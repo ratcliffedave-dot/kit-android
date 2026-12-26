@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -113,6 +114,7 @@ private fun listSub(l: KitList) = buildString {
 /** One list: changes waiting, its items, how each has done, and its history. Every change can be undone. */
 @Composable
 fun ListPageScreen(a: AppState, id: String) {
+    var typedInARow by remember(id) { mutableStateOf(0) }
     val s by a.repo.store.collectAsState()
     val l = s.list(id) ?: run { a.back(); return }
     val c = LocalContext.current
@@ -146,7 +148,9 @@ fun ListPageScreen(a: AppState, id: String) {
                 ) { editing = i }
             }
             Column(Modifier.padding(16.dp)) {
+                TipCard(a, kit.core.Tips.PASTE, kit.core.Tips.wantsPaste(typedInARow)) { a.go(Screen.Import(id)) }
                 ItemAdder(s) { name ->
+                    typedInARow++
                     setItems(l.items + Item(Ids.new(), name, if (l.kind == ListKind.CHECKLIST) "" else Paste.guessGroup(name).let { g -> if (g == "Other" && l.items.isNotEmpty()) l.items.last().group else g }), "Added: $name")
                 }
                 Note("Tap a thing to change it, move it up or down, or take it off. Old versions are kept below.", Modifier.padding(top = 8.dp))
@@ -242,8 +246,8 @@ fun ItemAdder(s: Store, onAdd: (String) -> Unit) {
     val known = remember(s) { (s.always + s.lists.flatMap { it.items }).map { it.name }.distinctBy { it.lowercase() } }
     val matches = if (text.length >= 2) known.filter { it.contains(text.trim(), ignoreCase = true) && !it.equals(text.trim(), true) }.take(4) else emptyList()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(text, { text = it }, placeholder = { Text("Add a thing") }, singleLine = true, modifier = Modifier.weight(1f))
-        androidx.compose.material3.Button(onClick = { onAdd(text.trim()); text = "" }, enabled = text.isNotBlank(), modifier = Modifier.padding(start = 8.dp).heightIn(min = 56.dp)) { Text("Add") }
+        OutlinedTextField(text, { text = it }, placeholder = { Text("Add a thing") }, singleLine = true, modifier = Modifier.weight(1f).testTag("add-thing-field"))
+        androidx.compose.material3.Button(onClick = { onAdd(text.trim()); text = "" }, enabled = text.isNotBlank(), modifier = Modifier.padding(start = 8.dp).heightIn(min = 56.dp).testTag("add-thing")) { Text("Add") }
     }
     if (matches.isNotEmpty()) {
         VSpace(6)
@@ -336,6 +340,7 @@ fun ImportScreen(a: AppState, listId: String?, initial: String) {
                 VSpace(16)
                 val name = if (target == "") newName.ifBlank { "Pasted list" } else s.list(target)?.name ?: ""
                 BigButton("Add ${Planner_plural(picked.size, "item")} to $name", enabled = picked.isNotEmpty()) {
+                    a.usedFeature(kit.core.Tips.PASTE)
                     val items = Paste.toItems(picked)
                     val before = a.repo.store.value
                     if (target == "") {

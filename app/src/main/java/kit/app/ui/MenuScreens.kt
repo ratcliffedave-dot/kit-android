@@ -22,12 +22,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ fun MenuScreen(a: AppState) {
     Column(Modifier.fillMaxSize()) {
         Header("Menu", "BlueLiner Kit", onBack = { a.back() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            MenuRow("What this app can do", "Every feature in one line, with Try it") { a.go(Screen.Features) }
             MenuRow("Conditions and rules", "Wet, Cold, Driving, Dog, Abroad, Flying: see what each adds") { a.go(Screen.Lists) }
             MenuRow("Before-you-go reminders", "Turn each one on or off · rules last checked 19 Dec 2026") { a.go(Screen.Rules) }
             MenuRow("Paste a list in", "Joining instructions, notes, old lists, CSV or LighterPack files") { a.go(Screen.Import(null)) }
@@ -94,6 +97,8 @@ fun SettingsScreen(a: AppState, lockAvailable: Boolean) {
                 runCatching { c.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
             SwitchRow("Screen stays on while packing", "On the packing, door check and checklist screens", screen) { screen = it; st.screenOn = it }
+            val tips by a.tips
+            SwitchRow("Show tips", "Now and then, a one-line tip beside a feature that could help. At most one a day", tips.on) { on -> a.setTips { it.copy(on = on) } }
             SwitchRow("App lock", if (lockAvailable) "Uses your phone's fingerprint, face, PIN or pattern" else "Set a screen lock on your phone first", lock, enabled = lockAvailable) { lock = it; st.appLock = it }
             VSpace(12)
             Note("Door check when you get in the car (car Bluetooth) is planned for a later test build. It will be off until you turn it on.")
@@ -103,12 +108,13 @@ fun SettingsScreen(a: AppState, lockAvailable: Boolean) {
 
 @Composable
 private fun SwitchRow(title: String, sub: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The whole row toggles, so the switch's name is read with it and the target is large.
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).toggleable(value = on, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 17.sp, fontWeight = FontWeight.Medium)
             Text(sub, fontSize = 13.sp, color = Muted)
         }
-        Switch(checked = on, onCheckedChange = onChange, enabled = enabled)
+        Switch(checked = on, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -244,5 +250,49 @@ fun WelcomeScreen(a: AppState) {
             if (page < 2) page++ else { a.settings.welcomed = true; a.stack.clear(); a.stack.add(Screen.Home); a.go(Screen.Plan(null)) }
         }
         TextButton(onClick = { a.settings.welcomed = true; a.stack.clear(); a.stack.add(Screen.Home) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Skip") }
+    }
+}
+
+/**
+ * "What this app can do" (trial rule M18): every feature in one line, named by its result, with Try it.
+ * Used features are ticked; closed tips can be found here. No percentage, badge or reminder to finish.
+ */
+@Composable
+fun FeaturesScreen(a: AppState) {
+    val s by a.repo.store.collectAsState()
+    val tips by a.tips
+    val used = kit.core.Tips.usedFeatures(s, tips, a.settings.stepByStep, a.settings.packView, a.settings.lastBackup > 0)
+    val trip = s.trips.filter { it.end >= Repo.today() }.minByOrNull { it.start } ?: s.trips.maxByOrNull { it.start }
+    fun tryIt(id: String) {
+        when (id) {
+            "plan" -> a.go(Screen.Plan(null))
+            kit.core.Tips.PASTE -> a.go(Screen.Import(null))
+            kit.core.Tips.PACK_BY_BAG -> if (trip != null) { a.settings.packView = "BAG"; a.usedFeature(id); a.go(Screen.Pack(trip.id)) } else a.go(Screen.Plan(null))
+            "door" -> if (trip != null) a.go(Screen.Door(trip.id)) else a.go(Screen.Plan(null))
+            kit.core.Tips.ONE_AT_A_TIME -> { a.settings.stepByStep = true; a.usedFeature(id); if (trip != null) a.go(Screen.Door(trip.id)) else a.say("Your next door check goes one at a time. Switch back on the door check screen.") }
+            "jobs" -> if (trip != null) a.go(Screen.Jobs(trip.id)) else a.go(Screen.Rules)
+            "buy" -> if (trip != null) a.go(Screen.Buy(trip.id)) else a.go(Screen.Plan(null))
+            "sweep", "review" -> if (s.trips.isNotEmpty()) a.go(Screen.Trips) else a.go(Screen.Plan(null))
+            "check" -> a.go(if (s.list("leave") != null) Screen.Check("leave") else Screen.Lists)
+            "emergency" -> {
+                if (s.list(kit.core.Emergency.LIST_ID) == null) a.repo.update { it.withList(kit.core.Emergency.newList().copy(order = it.lists.size)) }
+                a.go(Screen.Check(kit.core.Emergency.LIST_ID))
+            }
+            "backup" -> a.go(Screen.Backup)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Header("What this app can do", null, onBack = { a.back() })
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            kit.core.Tips.FEATURES.forEach { f ->
+                val done = f.id in used
+                MenuRow(
+                    (if (done) "✓ " else "") + f.result,
+                    if (f.id in tips.closed && !done) "You closed this tip; it's here if you want it" else null,
+                    trailing = { TextButton(onClick = { tryIt(f.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try it", fontWeight = FontWeight.Bold) } },
+                ) { tryIt(f.id) }
+            }
+            Note("Ticks show what you've used already. Turn tips off in Settings.", Modifier.padding(16.dp))
+        }
     }
 }

@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -181,6 +182,7 @@ fun DonationCard(a: AppState) {
     val st = a.settings
     var shown by remember { mutableStateOf(Donations.shouldPrompt(st.daysUsed, st.donationPromptAt, st.donationPromptOff, st.donated)) }
     if (!shown) return
+    androidx.compose.runtime.LaunchedEffect(Unit) { a.donationThisVisit.value = true }
     Panel(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column {
             Text("We want to keep this app free. If it's helped you, a small donation keeps us working and making more apps.", fontSize = 15.sp)
@@ -196,3 +198,29 @@ fun DonationCard(a: AppState) {
 /** An icon helper for rows. */
 @Composable
 fun RowIcon(icon: ImageVector) = Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 12.dp).size(24.dp), tint = MaterialTheme.colorScheme.primary)
+
+/**
+ * A feature tip beside the control it's about (trial rules M16 to M21): what to do and why it appeared, with
+ * Try it and Not now. Shows only when the rules allow; Not now closes it for good (it stays on the
+ * "What this app can do" page). Pass [wanted] = the clear sign that it would help.
+ */
+@Composable
+fun TipCard(a: AppState, id: String, wanted: Boolean, midJob: Boolean = false, onTry: () -> Unit) {
+    val st by a.tips
+    val today = kit.app.Repo.today()
+    val donation by a.donationThisVisit
+    val show = wanted && kit.core.Tips.canShow(st, id, today, midJob, donation)
+    if (!show) return
+    androidx.compose.runtime.LaunchedEffect(id, today) { a.setTips { kit.core.Tips.shown(it, id, today) } }
+    val f = kit.core.Tips.feature(id)
+    Panel(Modifier.padding(vertical = 6.dp).testTag("tip-$id")) {
+        Column {
+            Text("Tip", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted)
+            Text(f.tip ?: f.result, fontSize = 15.sp)
+            Row {
+                TextButton(onClick = { a.usedFeature(id); onTry() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try it", fontWeight = FontWeight.Bold) }
+                TextButton(onClick = { a.setTips { kit.core.Tips.close(it, id) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not now") }
+            }
+        }
+    }
+}

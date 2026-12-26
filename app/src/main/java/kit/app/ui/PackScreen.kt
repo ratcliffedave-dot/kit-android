@@ -76,7 +76,10 @@ fun PackScreen(a: AppState, id: String) {
         LazyColumn(Modifier.weight(1f), state = listState) {
             item {
                 Column(Modifier.padding(16.dp)) {
-                    Segments(views.map { it.label }, view) { view = it; a.settings.packView = views[it].name }
+                    Segments(views.map { it.label }, view) { view = it; a.settings.packView = views[it].name; if (views[it] != Planner.View.LIST && views[it] != Planner.View.PERSON) a.usedFeature(kit.core.Tips.PACK_BY_BAG) }
+                    TipCard(a, kit.core.Tips.PACK_BY_BAG, kit.core.Tips.wantsPackByBag(t, views[view].name)) {
+                        view = views.indexOf(Planner.View.BAG); a.settings.packView = Planner.View.BAG.name
+                    }
                     if (resume) {
                         VSpace(12)
                         Panel {

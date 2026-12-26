@@ -45,6 +45,27 @@ class Settings(context: Context) {
     /** Alarm request codes set last time, so stale ones can be cancelled. */
     var alarmCodes: Set<String> get() = prefs.getStringSet("alarm_codes", emptySet()) ?: emptySet(); set(v) = prefs.edit().putStringSet("alarm_codes", v).apply()
 
-    fun tipSeen(id: String) = bool("tip_$id", false)
-    fun markTip(id: String) = setBool("tip_$id", true)
+    /** Feature tips (trial rules M16 to M21): the "Show tips" switch and what has been shown, closed or used. Phone only. */
+    var showTips: Boolean get() = bool("show_tips", true); set(v) = setBool("show_tips", v)
+
+    var tips: kit.core.Tips.State
+        get() = kit.core.Tips.State(
+            on = showTips,
+            shownOn = (str("tips_shown") ?: "").split(";").filter { it.contains(":") }.associate { e ->
+                val (k, v) = e.split(":", limit = 2); k to v.split(",").mapNotNull { it.toLongOrNull() }.toSet()
+            },
+            closed = prefs.getStringSet("tips_closed", emptySet()) ?: emptySet(),
+            used = prefs.getStringSet("tips_used", emptySet()) ?: emptySet(),
+        )
+        set(v) {
+            prefs.edit()
+                .putBoolean("show_tips", v.on)
+                .putString("tips_shown", v.shownOn.entries.joinToString(";") { (k, d) -> k + ":" + d.joinToString(",") })
+                .putStringSet("tips_closed", v.closed)
+                .putStringSet("tips_used", v.used)
+                .apply()
+        }
+
+    /** Trips whose door check was finished with "Confirm at the end" (a sign that One at a time could help). */
+    var confirmDoorChecks: Set<String> get() = prefs.getStringSet("confirm_door_checks", emptySet()) ?: emptySet(); set(v) = prefs.edit().putStringSet("confirm_door_checks", v).apply()
 }

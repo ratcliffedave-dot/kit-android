@@ -466,4 +466,38 @@ class CoreTest {
         assertEquals("Cash (a mix of coins and notes) and bank cards", r.items.first { it.tid == "cash" }.name)
         assertEquals("Head torch", r.items.first { it.tid == "torch" }.name)
     }
+
+    // ---- Feature tips (trial rules M16 to M21) ----
+
+    @Test fun atMostOneTipADayAndEachOnTwoDaysAtMost() {
+        var st = Tips.State()
+        assertTrue(Tips.canShow(st, Tips.PASTE, 100))
+        st = Tips.shown(st, Tips.PASTE, 100)
+        assertTrue("the same tip can stay up that day", Tips.canShow(st, Tips.PASTE, 100))
+        assertFalse("a second tip waits for another day", Tips.canShow(st, Tips.ONE_AT_A_TIME, 100))
+        assertTrue(Tips.canShow(st, Tips.ONE_AT_A_TIME, 101))
+        st = Tips.shown(st, Tips.PASTE, 102)
+        assertFalse("shown on two days already", Tips.canShow(st, Tips.PASTE, 103))
+    }
+
+    @Test fun neverAgainOnceUsedOrClosedAndNeverMidJobOrWithDonation() {
+        val st = Tips.State()
+        assertFalse(Tips.canShow(Tips.close(st, Tips.PASTE), Tips.PASTE, 5))
+        assertFalse(Tips.canShow(Tips.use(st, Tips.PASTE), Tips.PASTE, 5))
+        assertFalse(Tips.canShow(st, Tips.PASTE, 5, midJob = true))
+        assertFalse(Tips.canShow(st, Tips.PASTE, 5, donationThisVisit = true))
+        assertFalse("Show tips switch off", Tips.canShow(st.copy(on = false), Tips.PASTE, 5))
+    }
+
+    @Test fun tipsAppearOnlyAfterAClearSign() {
+        assertFalse(Tips.wantsPaste(2)); assertTrue(Tips.wantsPaste(3))
+        assertFalse(Tips.wantsOneAtATime(1, false)); assertTrue(Tips.wantsOneAtATime(2, false)); assertFalse(Tips.wantsOneAtATime(5, true))
+        val t = trip("weekend")
+        val built = t.copy(lines = Planner.build(s, t))
+        val twoBags = built.lines.map { it.bag }.filter { it.isNotBlank() }.distinct().size >= 2
+        assertEquals(twoBags, Tips.wantsPackByBag(built, "LIST"))
+        assertFalse(Tips.wantsPackByBag(built, "BAG"))
+        assertEquals(Tips.FEATURES.size, Tips.FEATURES.map { it.id }.toSet().size)
+        assertTrue(Tips.usedFeatures(s, Tips.State(), stepByStep = true, packView = "BAG", backedUp = false).containsAll(setOf(Tips.ONE_AT_A_TIME, Tips.PACK_BY_BAG)))
+    }
 }
