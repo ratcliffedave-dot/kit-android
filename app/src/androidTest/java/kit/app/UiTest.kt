@@ -128,7 +128,7 @@ class UiTest {
     @Test fun reportScreenShowsDetailsBeforeSending() {
         start()
         rule.onNodeWithContentDescription("Menu").performClick()
-        rule.onNodeWithText("Report a problem or suggest an idea").performClick()
+        rule.onNodeWithText("Report a problem or suggest an idea").performScrollTo().performClick()
         rule.onAllNodesWithText("BlueLiner.apps@protonmail.com", substring = true).onFirst().performScrollTo().assertIsDisplayed()
     }
 
