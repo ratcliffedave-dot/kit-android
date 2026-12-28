@@ -60,6 +60,7 @@ Idea from a South Korean packing app (rated 4.6 from 3,810 ratings), via the ove
 - Fits what Kit already has: every line already has a bag, the Pack screen has a By bag view, and bags have weight limits. Spoken text could go through the same reader as Paste a list in (Paste.parse), with each item matched to a line already on the trip, or added as a new one.
 - Voice: Android's on-device speech recogniser (Android 12 and later), so it stays offline. On older phones, the keyboard's microphone button works in the same text box.
 - The home finder thread covers rooms and moving boxes.
+
 ## Second review fixes (28 Dec 2026, not yet in a test build)
 Found by reading every file of 0.1.4. Core tests 51 of 51 pass. The 16 screen tests pass on a simulated Android 15 on the build machine; they have not yet run on the emulators (January).
 - **Undo could wipe later work.** The Undo message stayed on screen until tapped, and tapping it put the whole of Kit back to how it was when the message appeared, losing anything done since. It now goes after about 10 seconds, and Undo is refused if anything else has changed. The restore Undo still stays until closed.
