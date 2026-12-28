@@ -1,0 +1,5 @@
+build/
+.gradle/
+shots/
+*.xcodeproj/
+Info.plist

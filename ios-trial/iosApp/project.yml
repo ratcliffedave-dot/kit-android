@@ -1,0 +1,22 @@
+name: KitTrial
+options: { deploymentTarget: { iOS: "16.0" } }
+targets:
+  KitTrial:
+    type: application
+    platform: iOS
+    sources: [App.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.blueliner.kit.trial
+        PRODUCT_NAME: KitTrial
+        CODE_SIGNING_ALLOWED: "NO"
+        ARCHS: arm64
+        FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../build/bin/$(KIT_KOTLIN_TARGET)
+        OTHER_LDFLAGS: $(inherited) -framework KitShared
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Kit trial
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
