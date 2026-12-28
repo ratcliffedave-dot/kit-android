@@ -39,6 +39,16 @@ Tabs: Trips, Lists, Kit. Play title: "BlueLiner Kit: Packing Lists".
 - Menu > "What this app can do": every feature in one line named by its result, Try it, a tick once used, closed tips noted. No percentage, badge or reminder.
 - Settings > "Show tips" switch. Everything about tips is kept on the phone only.
 
+## Planned for a coming build: still-to-pack on the lock screen (agreed by Dave, 28 Dec 2026)
+Idea from a South Korean packing app (rated 4.6 from 3,810 ratings), via the overseas apps research. See what's still to pack without opening Kit.
+- **Started by you, from the Pack screen:** a "Show on lock screen" switch. It's off until you turn it on, and you can stop it from the notification.
+- **Android 8 to 15:** one quiet, ongoing notification: "12 of 47 left to pack · Lakes at Christmas", with the next group still to pack, plus Open and Stop. It updates on every tick, and on Android 13+ it uses the notification permission Kit already asks for. It ends when everything is packed, when the door check is done, or the day after you leave. On Android 14+ you can swipe it away (Android allows that for ongoing notifications), and it stays gone for that trip.
+- **Android 16:** the same notification asks to be shown as a Live Update. That puts it at the top of the lock screen with a packed/left progress bar, plus a "12 left" chip in the status bar. It fits Google's rules: you start it, it's in progress, and it's time-limited. It needs the POST_PROMOTED_NOTIFICATIONS permission, standard or ProgressStyle, ongoing, no custom layout and no colour fill. If the phone or the user turns Live Updates off, it shows as the normal notification.
+- **Privacy:** the lock screen shows only the counts and the trip name. Item names show only after unlocking, unless you choose "Show item names on the lock screen" (off by default), because anyone can read a lock screen.
+- **Later, with the home screen widget:** Pixel phones on Android 16 QPR2 or later can put any app widget on the lock screen, so Kit's planned widget would work there too.
+- **To test:** Android 8.0, 10, 12, 13, 14, 15 and 16 emulators (posting, updating, ending, swipe-away on 14+, and promotion on 16). Samsung's lock screen can't be checked on emulators, so it needs a real phone.
+- Sources: [Live update notifications](https://developer.android.com/develop/ui/views/notifications/live-update), [Lock screen widgets on Pixel phones, Android 16 QPR2](https://www.androidauthority.com/android-16-qpr2-lock-screen-widgets-pixel-phones-how-use-3621781/).
+
 ## Not in 0.1 yet (planned)
 
 - Door check when the phone joins the car's Bluetooth (v1, off by default): next test build.
