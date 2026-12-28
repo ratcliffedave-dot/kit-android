@@ -49,6 +49,12 @@ Idea from a South Korean packing app (rated 4.6 from 3,810 ratings), via the ove
 - **To test:** Android 8.0, 10, 12, 13, 14, 15 and 16 emulators (posting, updating, ending, swipe-away on 14+, and promotion on 16). Samsung's lock screen can't be checked on emulators, so it needs a real phone.
 - Sources: [Live update notifications](https://developer.android.com/develop/ui/views/notifications/live-update), [Lock screen widgets on Pixel phones, Android 16 QPR2](https://www.androidauthority.com/android-16-qpr2-lock-screen-widgets-pixel-phones-how-use-3621781/).
 
+## Planned for the next build: everything moves to a new phone (design guide rule K14, Dave 28 Dec 2026)
+- Backup and the new-phone move carry every list, trip and setting, app lock included. If the new phone has no screen lock, Kit says so and asks.
+- Turn Android's phone-to-phone copy back on for Kit's data.
+- Old backup files must still open.
+- Method, file layout and tests: /mnt/project-files/design/personalisation/move-to-a-new-phone.md. Check it before building, because the file format may change after the iPhone trial.
+
 ## Not in 0.1 yet (planned)
 
 - Door check when the phone joins the car's Bluetooth (v1, off by default): next test build.
