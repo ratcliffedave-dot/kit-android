@@ -112,6 +112,11 @@ class MainActivity : FragmentActivity() {
         if (st.lastUsedDay != today) { st.lastUsedDay = today; st.daysUsed = st.daysUsed + 1 }
     }
 
+    override fun onDestroy() {
+        a.billing.close()
+        super.onDestroy()
+    }
+
     override fun onStop() {
         super.onStop()
         leftAt = SystemClock.elapsedRealtime()
