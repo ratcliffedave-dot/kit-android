@@ -7,6 +7,6 @@ struct KitTrialApp: App {
 }
 
 struct KitView: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> UIViewController { MainKt.MainViewController() }
-    func updateUIViewController(_ v: UIViewController, context: Context) {}
+    func makeUIViewController(context: UIViewControllerRepresentableContext<KitView>) -> UIViewController { MainKt.MainViewController() }
+    func updateUIViewController(_ v: UIViewController, context: UIViewControllerRepresentableContext<KitView>) {}
 }

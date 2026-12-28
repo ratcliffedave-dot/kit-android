@@ -10,8 +10,8 @@ on:
 jobs:
   iphone:
     runs-on: macos-26
-    timeout-minutes: 45
-    defaults: { run: { working-directory: ios-trial } }
+    timeout-minutes: 60
+    defaults: { run: { working-directory: ios-trial, shell: bash } } # bash also stops when xcodebuild fails inside a pipe
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,8 +20,6 @@ jobs:
         with: { gradle-version: "8.14.3" }
       - name: Phones available
         run: xcodebuild -version; xcrun simctl list devices available | grep -E "iOS|iPhone"
-      - name: Kit's core tests on an iPhone simulator
-        run: gradle --console=plain iosSimulatorArm64Test --stacktrace
       - name: Build the app for the simulator
         run: |
           gradle --console=plain linkReleaseFrameworkIosSimulatorArm64
@@ -43,6 +41,13 @@ jobs:
             xcrun simctl io "$PHONE" screenshot shots/$s.png
           done
           sleep 1; xcrun simctl spawn "$PHONE" launchctl list | grep blueliner || { echo "The app is not running"; exit 1; }
+      - name: Pictures, as text in this log
+        if: always()
+        run: |
+          for f in shots/*.png; do
+            sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "SHOT-BEGIN $(basename "${f%.png}")"; base64 -b 120 -i "${f%.png}.jpg"; echo "SHOT-END"
+          done
       - name: Build for a real iPhone and measure the size
         run: |
           gradle --console=plain linkReleaseFrameworkIosArm64
@@ -52,10 +57,5 @@ jobs:
           cd ../build/xcode/Build/Products/Release-iphoneos
           strip -x KitTrial.app/KitTrial || true
           du -sh KitTrial.app; zip -qr app.zip KitTrial.app; echo "ZIPPED BYTES $(stat -f %z app.zip)"
-      - name: Pictures, as text in this log
-        if: always()
-        run: |
-          for f in shots/*.png; do
-            sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null
-            echo "SHOT-BEGIN $(basename "${f%.png}")"; base64 -b 120 -i "${f%.png}.jpg"; echo "SHOT-END"
-          done
+      - name: Kit's core tests on an iPhone simulator
+        run: gradle --console=plain iosSimulatorArm64Test --stacktrace
