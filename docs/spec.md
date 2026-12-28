@@ -55,6 +55,13 @@ Idea from a South Korean packing app (rated 4.6 from 3,810 ratings), via the ove
 - Old backup files must still open.
 - Method, file layout and tests: /mnt/project-files/design/personalisation/move-to-a-new-phone.md. Check it before building, because the file format may change after the iPhone trial.
 
+## Planned for the next build: personalisation review (28 Dec 2026, design/personalisation in project files)
+- Done in the review fixes: a half-planned trip is kept as a draft (Settings.planDraft).
+- To do: "Who's going" starts from the last trip and offers names used before.
+- To do: settings go in the backup (see "everything moves to a new phone" above).
+- To do: a new trip starts from the last leaving time.
+- To do: times follow the phone's 12 or 24 hour clock.
+
 ## Idea, not agreed: say what's in each bag (Dave, 28 Dec 2026, from the home finder idea)
 - While packing, pick a bag and say what's going in it ("toiletries, two jumpers, phone charger"). Kit shows the list so you can check it and fix anything it misheard, then keeps it as that bag's contents.
 - Fits what Kit already has: every line already has a bag, the Pack screen has a By bag view, and bags have weight limits. Spoken text could go through the same reader as Paste a list in (Paste.parse), with each item matched to a line already on the trip, or added as a new one.
