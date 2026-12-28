@@ -66,7 +66,7 @@ Found by reading every file of 0.1.4. Core tests 51 of 51 pass. The 16 screen te
 - **The keyboard could cover the box being typed in** (edge-to-edge windows aren't resized for it). The screen now sits above the keyboard. To be confirmed on the emulators.
 - **Move up / Move down** often did nothing you could see on packing lists, because items are shown by group. It now swaps with the neighbour in the same group.
 - **Pasted sizes read as counts:** "3 season sleeping bag" became 3 of "Season sleeping bag". Sizes such as season, man, L, ml and pin now stay in the name.
-- **Google Play donations library moved from 7.1.1 to 8.3.0.** Google Play has refused new apps and updates on version 7 since 31 Aug 2026 ([support timeline](https://developer.android.com/google/play/billing/deprecation-faq)); version 8 is accepted until 31 Aug 2027. Buying a donation is not tested (it needs a Play listing).
+- **Google Play donations library moved from 7.1.1 to 9.2.1.** Google Play has refused new apps and updates on version 7 since 31 Aug 2026 ([support timeline](https://developer.android.com/google/play/billing/deprecation-faq)); version 9 is accepted until 31 Aug 2028, and it matches Scan. Buying a donation is not tested (it needs a Play listing).
 - Picking a huge file to restore or import can no longer freeze the app (20 MB limit), and a backup folder that refuses lasting permission shows a message.
 
 Still open after the review (not changed): see the review report, https://claude.ai/artifact/NXUuRiC5KH9QZxiiF6LDoz ("Found but not changed").
