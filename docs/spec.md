@@ -55,6 +55,12 @@ Idea from a South Korean packing app (rated 4.6 from 3,810 ratings), via the ove
 - Old backup files must still open.
 - Method, file layout and tests: /mnt/project-files/design/personalisation/move-to-a-new-phone.md. Check it before building, because the file format may change after the iPhone trial.
 
+## Idea, not agreed: say what's in each bag (Dave, 28 Dec 2026, from the home finder idea)
+- While packing, pick a bag and say what's going in it ("toiletries, two jumpers, phone charger"). Kit shows the list so you can check it and fix anything it misheard, then keeps it as that bag's contents.
+- Fits what Kit already has: every line already has a bag, the Pack screen has a By bag view, and bags have weight limits. Spoken text could go through the same reader as Paste a list in (Paste.parse), with each item matched to a line already on the trip, or added as a new one.
+- Voice: Android's on-device speech recogniser (Android 12 and later), so it stays offline. On older phones, the keyboard's microphone button works in the same text box.
+- The home finder thread covers rooms and moving boxes.
+
 ## Not in 0.1 yet (planned)
 
 - Door check when the phone joins the car's Bluetooth (v1, off by default): next test build.
