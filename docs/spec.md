@@ -60,6 +60,20 @@ Idea from a South Korean packing app (rated 4.6 from 3,810 ratings), via the ove
 - Fits what Kit already has: every line already has a bag, the Pack screen has a By bag view, and bags have weight limits. Spoken text could go through the same reader as Paste a list in (Paste.parse), with each item matched to a line already on the trip, or added as a new one.
 - Voice: Android's on-device speech recogniser (Android 12 and later), so it stays offline. On older phones, the keyboard's microphone button works in the same text box.
 - The home finder thread covers rooms and moving boxes.
+## Second review fixes (28 Dec 2026, not yet in a test build)
+Found by reading every file of 0.1.4. Core tests 51 of 51 pass. The 16 screen tests pass on a simulated Android 15 on the build machine; they have not yet run on the emulators (January).
+- **Undo could wipe later work.** The Undo message stayed on screen until tapped, and tapping it put the whole of Kit back to how it was when the message appeared, losing anything done since. It now goes after about 10 seconds, and Undo is refused if anything else has changed. The restore Undo still stays until closed.
+- **Restoring the wrong file emptied Kit.** Any file holding `{}` (another app's backup, say) read as "0 lists and 0 trips". Files that aren't Kit backups are now refused. Old Kit backups still open.
+- **Unreadable data was overwritten.** If neither saved copy could be read, Kit started again and the next save wrote over the old file. The file is now kept to one side, and Home says what happened. Saves are also flushed to storage before they replace the good copy.
+- **Changing a trip lost hand changes.** A renamed or moved line lost its tick, a changed quantity or bag went back, and a thing taken off the trip came back. All are now kept (new fields `Line.src`, `Line.mine`, `Trip.removed`, each with a default, so old data reads as before).
+- **A half-planned trip was lost** on Back, or if Android closed Kit while the forecast was open. It is now saved as it is typed; Home shows "Carry on planning" and the form has "Start again".
+- **Home hid the next trip** behind one that was over and not reviewed, for up to two weeks. The next trip now has the card, and the finished one gets a "Home from ..." row.
+- **The keyboard could cover the box being typed in** (edge-to-edge windows aren't resized for it). The screen now sits above the keyboard. To be confirmed on the emulators.
+- **Move up / Move down** often did nothing you could see on packing lists, because items are shown by group. It now swaps with the neighbour in the same group.
+- **Pasted sizes read as counts:** "3 season sleeping bag" became 3 of "Season sleeping bag". Sizes such as season, man, L, ml and pin now stay in the name.
+- Picking a huge file to restore or import can no longer freeze the app (20 MB limit), and a backup folder that refuses lasting permission shows a message.
+
+Still open after the review (not changed): see the review report in the project files, `reviews/kit-build-review-2026-12-28.md`.
 
 ## Not in 0.1 yet (planned)
 

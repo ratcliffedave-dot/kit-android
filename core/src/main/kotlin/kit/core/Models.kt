@@ -156,6 +156,10 @@ data class Line(
     val back: Boolean = false,
     /** Review: false = didn't use it. */
     val used: Boolean = true,
+    /** The saved item and person this line was made from ("socks|Me"), so it is still found after a rename. Blank on older trips. */
+    val src: String = "",
+    /** What was changed by hand for this trip only: n = name, q = quantity, b = bag, p = person. Kept when the trip is changed. */
+    val mine: String = "",
 )
 
 /** Something to buy before you go. Ticking it moves it into the packing list. */
@@ -197,6 +201,8 @@ data class Trip(
     val wished: List<String> = emptyList(),
     val reviewed: Boolean = false,
     val created: Long = 0,
+    /** Saved-list things taken off this trip by hand ([Line.src] keys). They stay off when the trip is changed. */
+    val removed: Set<String> = emptySet(),
 ) {
     val nights: Int get() = stops.sumOf { it.nights }.coerceAtLeast(0)
     val end: Long get() = start + nights

@@ -188,19 +188,19 @@ private fun LineDialog(a: AppState, t: Trip, l: Line, onDismiss: () -> Unit) {
                 Note("Changes here are for this trip only. Change a saved list in Lists.")
                 TextButton(onClick = {
                     val before = a.repo.store.value
-                    a.trip(t.id) { tr -> tr.copy(lines = tr.lines.filterNot { it.id == l.id }) }
+                    a.trip(t.id) { tr -> Planner.removeLine(tr, l.id) }
                     a.sayUndo("Removed from this trip: ${l.name}", before); onDismiss()
                 }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove from this trip", color = MaterialTheme.colorScheme.error) }
                 TextButton(onClick = {
                     val before = a.repo.store.value
-                    a.repo.update { st -> Evolve.notForMe(st, l.name).let { x -> x.trip(t.id)?.let { tr -> x.withTrip(tr.copy(lines = tr.lines.filterNot { it.id == l.id })) } ?: x } }
+                    a.repo.update { st -> Evolve.notForMe(st, l.name).let { x -> x.trip(t.id)?.let { tr -> x.withTrip(Planner.removeLine(tr, l.id)) } ?: x } }
                     a.sayUndo("${l.name}: never suggested again", before); onDismiss()
                 }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not for me, never suggest again") }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                a.trip(t.id) { tr -> tr.copy(lines = tr.lines.map { if (it.id == l.id) it.copy(name = name.trim().ifBlank { l.name }, qty = qty, bag = bag, person = person) else it }) }
+                a.trip(t.id) { tr -> Planner.editLine(tr, l.id, name, qty, bag, person) }
                 onDismiss()
             }) { Text("Save") }
         },

@@ -41,14 +41,21 @@ object Planner {
 
     private fun key(name: String) = name.trim().lowercase()
 
+    /** The saved item and person a line came from. Older trips didn't record it, so fall back to its name. */
+    fun srcOf(l: Line) = l.src.ifBlank { key(l.name) + "|" + l.person }
+
+    private fun fromSavedList(l: Line) = l.from != "Added" && l.from != "Bought"
+
     /**
-     * Builds the packing lines. Things already on [old] keep their ticks (so changing dates or lists never loses packing).
-     * Lines the user added by hand or bought are kept. Each person on the trip gets their own copy of personal items;
-     * items for the dog or "Shared" appear once.
+     * Builds the packing lines. Things already on [old] keep their ticks (so changing dates or lists never loses packing),
+     * and keep what was changed by hand for this trip: a new name, quantity, bag or person. Things taken off this trip
+     * by hand stay off. Lines the user added by hand or bought are kept. Each person on the trip gets their own copy of
+     * personal items; items for the dog or "Shared" appear once.
      */
     fun build(s: Store, trip: Trip, old: List<Line> = trip.lines, newId: () -> String = { Ids.new() }): List<Line> {
         val previous = lastTrip(s, trip)?.lines?.map { key(it.name) }?.toSet()
-        val oldByKey = old.associateBy { key(it.name) + "|" + it.person }
+        val oldBySrc = HashMap<String, Line>()
+        old.forEach { oldBySrc.putIfAbsent(srcOf(it), it) }
         val people = trip.people.filter { it.isNotBlank() }.ifEmpty { listOf("Me") }
         val humans = people.filterNot { it.equals("Dog", true) }.ifEmpty { listOf("Me") }
         val seen = HashSet<String>()
@@ -64,14 +71,18 @@ object Planner {
             }
             val (qty, why) = quantity(item, trip.nights, trip.washDay)
             for (p in owners) {
-                if (!seen.add("$k|$p")) continue
-                val was = oldByKey["$k|$p"]
+                val src = "$k|$p"
+                if (!seen.add(src) || src in trip.removed) continue
+                val was = oldBySrc[src]
+                val mine = was?.mine.orEmpty()
                 out += Line(
-                    id = was?.id ?: newId(), name = item.name, group = item.group.ifBlank { "Other" },
-                    qty = qty, qtyWhy = why, bag = item.bag, room = item.room, person = p, cue = item.cue, go = item.go,
-                    optional = item.optional, weightG = item.weightG, from = from,
+                    id = was?.id ?: newId(), name = if ('n' in mine) was!!.name else item.name, group = item.group.ifBlank { "Other" },
+                    qty = if ('q' in mine) was!!.qty else qty, qtyWhy = if ('q' in mine) "" else why,
+                    bag = if ('b' in mine) was!!.bag else item.bag, room = item.room, person = if ('p' in mine) was!!.person else p,
+                    cue = item.cue, go = item.go, optional = item.optional, weightG = item.weightG, from = from,
                     isNew = previous != null && k !in previous,
                     packed = was?.packed ?: false, packedAt = was?.packedAt ?: 0, lastStop = was?.lastStop ?: "",
+                    back = was?.back ?: false, used = was?.used ?: true, src = src, mine = mine,
                 )
             }
         }
@@ -82,10 +93,33 @@ object Planner {
             l.items.forEach { emit(it, from, l.person) }
         }
         // Keep what was added by hand or bought, even though it isn't on a saved list.
-        old.filter { it.from == "Added" || it.from == "Bought" }.forEach { o ->
+        old.filterNot { fromSavedList(it) }.forEach { o ->
             if (seen.add(key(o.name) + "|" + o.person)) out += o
         }
         return out
+    }
+
+    /** Changes one line for this trip only. What was changed is remembered, so changing the trip later keeps it. */
+    fun editLine(t: Trip, lineId: String, name: String, qty: Int, bag: String, person: String): Trip = t.copy(lines = t.lines.map { l ->
+        if (l.id != lineId) l else {
+            val n = name.trim().ifBlank { l.name }
+            val q = qty.coerceAtLeast(1)
+            val mine = buildString {
+                append(l.mine)
+                if (n != l.name && 'n' !in l.mine) append('n')
+                if (q != l.qty && 'q' !in l.mine) append('q')
+                if (bag != l.bag && 'b' !in l.mine) append('b')
+                if (person != l.person && 'p' !in l.mine) append('p')
+            }
+            // Keep where it came from before the name or person changes, so it is still matched to its saved item.
+            l.copy(name = n, qty = q, qtyWhy = if (q != l.qty) "" else l.qtyWhy, bag = bag, person = person, src = srcOf(l), mine = mine)
+        }
+    })
+
+    /** Takes one line off this trip only. A thing from a saved list stays off when the trip is changed. */
+    fun removeLine(t: Trip, lineId: String): Trip {
+        val l = t.lines.firstOrNull { it.id == lineId } ?: return t
+        return t.copy(lines = t.lines - l, removed = if (fromSavedList(l)) t.removed + srcOf(l) else t.removed)
     }
 
     /** The most recent other trip that started before this one. */
@@ -163,9 +197,24 @@ object Planner {
         else -> if (t.lines.any { it.packed }) Stage.PACKING else Stage.PLANNING
     }
 
-    /** The trip to show on Home: the next one not yet reviewed, or the one under way. */
-    fun current(s: Store, today: Long): Trip? =
-        s.trips.filter { !it.reviewed && it.end + 14 >= today }.minByOrNull { it.start }
+    /**
+     * The trip to show on Home: the one under way or the next one to leave. A trip that is over and not yet
+     * reviewed shows only when nothing else is coming, for two weeks (the newest first).
+     */
+    fun current(s: Store, today: Long): Trip? {
+        val open = s.trips.filter { !it.reviewed }
+        return open.filter { it.end >= today }.minWithOrNull(compareBy({ it.start }, { it.created }))
+            ?: open.filter { it.end + REVIEW_DAYS >= today }.maxWithOrNull(compareBy({ it.end }, { it.created }))
+    }
+
+    /** How long a finished trip keeps asking for its return check and review. */
+    const val REVIEW_DAYS = 14
+
+    /** Finished trips still waiting for their return check and review, newest first, apart from the one Home shows. */
+    fun toReview(s: Store, today: Long): List<Trip> {
+        val shown = current(s, today)?.id
+        return s.trips.filter { !it.reviewed && it.id != shown && it.end < today && it.end + REVIEW_DAYS >= today }.sortedByDescending { it.end }
+    }
 
     /** Ticks a bought item: it goes into the packing list for whoever needs it. */
     fun buy(t: Trip, buyId: String, newId: () -> String = { Ids.new() }): Trip {

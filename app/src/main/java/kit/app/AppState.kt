@@ -1,5 +1,6 @@
 package kit.app
 
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.mutableStateListOf
@@ -73,11 +74,25 @@ class AppState(val app: KitApp, val scope: CoroutineScope, val billing: Billing)
 
     fun say(text: String) = scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(text, withDismissAction = true) }
 
-    /** Shows a message with Undo that puts the data back as it was (undo everywhere: rival apps have none). */
-    fun sayUndo(text: String, before: Store) = scope.launch {
+    /**
+     * Shows a message with Undo that puts the data back as it was (undo everywhere: rival apps have none).
+     * Call it straight after the change. The message goes after about 10 seconds (longer with accessibility
+     * timeouts), or stays until closed when [stay] is set, as after a restore. Undo only works while nothing
+     * else has changed: putting the old data back later would silently throw away everything done since.
+     */
+    fun sayUndo(text: String, before: Store, stay: Boolean = false): kotlinx.coroutines.Job {
+        val after = repo.store.value
+        return scope.launch { offerUndo(text, before, after, stay) }
+    }
+
+    private suspend fun offerUndo(text: String, before: Store, after: Store, stay: Boolean) {
         snackbar.currentSnackbarData?.dismiss()
-        val r = snackbar.showSnackbar(text, actionLabel = "Undo", withDismissAction = true)
-        if (r == SnackbarResult.ActionPerformed) repo.replace(before)
+        val r = snackbar.showSnackbar(text, actionLabel = "Undo", withDismissAction = true, duration = if (stay) SnackbarDuration.Indefinite else SnackbarDuration.Long)
+        if (r == SnackbarResult.ActionPerformed) {
+            var undone = false
+            repo.update { now -> if (now == after) { undone = true; before } else now }
+            if (!undone) say("That can't be undone now, because other things have changed since.")
+        }
     }
 
     /** Changes one trip and saves. */

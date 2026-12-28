@@ -224,14 +224,19 @@ fun ListPageScreen(a: AppState, id: String) {
     editing?.let { i ->
         ItemDialog(i, s, onSave = { n -> setItems(l.items.map { if (it.id == i.id) n else it }, "Changed: ${n.name}") },
             onDelete = {
-                setItems(l.items.filterNot { it.id == i.id }, "Taken off: ${i.name}")
-                // A ready-made emergency line stays off when the amounts are worked out again.
-                if (i.tid.isNotBlank()) a.repo.update { st -> st.list(id)?.let { st.withList(it.copy(kept = it.kept + "removed:${i.tid}")) } ?: st }
+                val before = a.repo.store.value
+                val what = "Taken off: ${i.name}"
+                // One change, so Undo puts all of it back. A ready-made emergency line stays off when the amounts are worked out again.
+                a.repo.update { st ->
+                    st.list(id)?.let { cur ->
+                        val next = Evolve.change(cur, cur.items.filterNot { it.id == i.id }, what, Repo.today())
+                        st.withList(if (i.tid.isNotBlank()) next.copy(kept = next.kept + "removed:${i.tid}") else next)
+                    } ?: st
+                }
+                a.sayUndo(what, before)
             },
-            onMove = { by ->
-                val idx = l.items.indexOfFirst { it.id == i.id }; val to = (idx + by).coerceIn(0, l.items.lastIndex)
-                if (to != idx) a.repo.update { st -> st.withList(l.copy(items = l.items.toMutableList().apply { add(to, removeAt(idx)) })) }
-            },
+            // Packing lists and blocks are shown under group headings, so a move swaps with the neighbour in the same group.
+            onMove = { by -> a.repo.update { st -> st.list(id)?.let { cur -> st.withList(cur.copy(items = Evolve.move(cur.items, i.id, by, grouped = cur.kind != ListKind.CHECKLIST))) } ?: st } },
             onDismiss = { editing = null })
     }
     if (renaming) NameDialog("Rename", "Name", l.name, "Save", onDone = { n -> a.repo.update { it.withList(l.copy(name = n.trim())) } }, onDismiss = { renaming = false })
@@ -311,7 +316,7 @@ fun ImportScreen(a: AppState, listId: String?, initial: String) {
     var target by remember { mutableStateOf(listId ?: "") }
     var newName by remember { mutableStateOf("") }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching { Backup.readCsv(c.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }) }
+        if (uri != null) runCatching { Backup.readCsv(readPickedText(c, uri)) }
             .onSuccess { lists ->
                 val before = a.repo.store.value
                 a.repo.update { st -> lists.entries.fold(st) { acc, (name, items) -> acc.withList(KitList(Ids.new(), name, ListKind.PACKING, items, history = listOf(Change(1, Repo.today(), "Imported from a file")), order = acc.lists.size)) } }

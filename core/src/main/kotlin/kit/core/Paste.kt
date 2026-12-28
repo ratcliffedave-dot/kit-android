@@ -37,6 +37,16 @@ object Paste {
         }
     }
 
+    /**
+     * Words that make a leading number part of the name, not a count: "3 season sleeping bag", "65 L rucksack",
+     * "2 man tent", "50 ml sun cream", "3 pin plug", "2 in 1 shampoo".
+     */
+    private val sizeWords = setOf(
+        "season", "seasons", "man", "person", "berth", "way", "piece", "pin", "in", "ply", "tog", "day", "days", "night", "nights", "week", "weeks",
+        "l", "ltr", "litre", "litres", "liter", "liters", "ml", "cl", "g", "kg", "oz", "lb", "lbs", "mm", "cm", "m", "ft", "inch", "inches",
+        "w", "v", "mah", "gb", "tb", "spf", "factor", "deet",
+    )
+
     private fun quantity(p: String): Pair<String, Int> {
         trailingQty.matchEntire(p)?.let { m ->
             val n = (m.groupValues[2].ifEmpty { m.groupValues[3] }).toIntOrNull()
@@ -46,7 +56,9 @@ object Paste {
         val text = words[first]?.let { "$it" + p.substring(first.length) } ?: p
         leadingQty.matchEntire(text)?.let { m ->
             val n = m.groupValues[1].toInt()
-            if (n in 1..99) return m.groupValues[2].trim() to n
+            val rest = m.groupValues[2].trim()
+            if (rest.substringBefore(' ').lowercase().trimEnd('.') in sizeWords) return p to 1
+            if (n in 1..99) return rest to n
         }
         return p to 1
     }

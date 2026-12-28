@@ -48,6 +48,7 @@ class UiTest {
         app.settings.stepByStep = false
         app.settings.tips = tips
         app.settings.confirmDoorChecks = emptySet()
+        app.settings.planDraft = null
         app.repo.replace(store)
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
@@ -210,5 +211,77 @@ class UiTest {
         rule.onNodeWithText("Show tips").performScrollTo().performClick()
         rule.waitForIdle()
         assertTrue("switch is off", !app.settings.showTips)
+    }
+
+    // ---- Second review, 28 Dec 2026 ----
+
+    /** A half-planned trip survives leaving the form: Home offers it back, and Start again clears it. */
+    @Test fun halfPlannedTripIsKeptUntilFinishedOrStartedAgain() {
+        start()
+        rule.onNodeWithText("Plan a trip").performClick()
+        rule.onNodeWithText("Trip name").performTextInput("Skye in May")
+        rule.onNodeWithText("\u2713 Me").assertExists()
+        rule.onNodeWithText("Wet").performScrollTo().performClick()
+        rule.waitForIdle()
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        assertTrue("nothing is made until the user says so", app.repo.store.value.trips.isEmpty())
+        rule.onNodeWithText("Carry on planning: Skye in May").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Skye in May").assertIsDisplayed()
+        rule.onNodeWithText("\u2713 Wet").performScrollTo().assertExists()
+        rule.onNodeWithText("Start again").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Skye in May").assertDoesNotExist()
+        assertEquals(null, app.settings.planDraft)
+        // Typing it again and finishing makes the trip and clears the draft.
+        rule.onNodeWithText("Trip name").performTextInput("Skye in May")
+        rule.onNodeWithText("Make the packing list").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("Skye in May", app.repo.store.value.trips.single().name)
+        assertEquals(null, app.settings.planDraft)
+    }
+
+    /** Undo puts back one change. It must never throw away other changes made since. */
+    @Test fun undoIsRefusedOnceSomethingElseHasChanged() {
+        start(store = withTrip())
+        rule.onNodeWithText("Start packing").performClick()
+        rule.onNodeWithText("Phone").performScrollTo().performClick()
+        rule.waitForIdle()
+        // Something else changes while the Undo message is still up (a reminder's Done button, say).
+        app.repo.update { s -> s.withTrip(Planner.addLine(s.trip("t1")!!, "Spare keys")) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        val t = app.repo.store.value.trip("t1")!!
+        assertTrue("the later change is still there", t.lines.any { it.name == "Spare keys" })
+        assertTrue(t.lines.first { it.name == "Phone" }.packed)
+        rule.onNodeWithText("can't be undone now", substring = true).assertIsDisplayed()
+    }
+
+    /** Home from one trip and leaving on the next: the next trip has the card, and the review is still offered. */
+    @Test fun homeShowsTheNextTripAndStillOffersTheReview() {
+        val s = Content.starter()
+        val over = Trip("old", "Lakes at Christmas", Repo.today() - 8, stops = listOf(Stop("Irton", nights = 6)), listIds = listOf("weekend"), created = 1)
+        val next = Trip("new", "York weekend", Repo.today() + 1, stops = listOf(Stop("York", nights = 2)), listIds = listOf("weekend"), created = 2)
+        start(store = s.withTrip(over.copy(lines = Planner.build(s, over))).withTrip(next.copy(lines = Planner.build(s, next))))
+        rule.onNodeWithText("York weekend").assertIsDisplayed()
+        rule.onNodeWithText("Start packing").assertIsDisplayed()
+        rule.onNodeWithText("Home from Lakes at Christmas").performScrollTo().performClick()
+        rule.onNodeWithText("Return check").assertIsDisplayed()
+    }
+
+    /** A thing renamed for this trip keeps its tick, and a thing taken off stays off, when the trip is changed. */
+    @Test fun changingATripKeepsHandChanges() {
+        start(store = withTrip())
+        val before = app.repo.store.value.trip("t1")!!
+        val phone = before.lines.first { it.name == "Phone" }
+        val other = before.lines.first { it.from == "Weekend away" }
+        app.repo.update { s -> s.withTrip(Planner.removeLine(Planner.tick(Planner.editLine(s.trip("t1")!!, phone.id, "Work phone", 1, phone.bag, phone.person), phone.id, 1L), other.id)) }
+        rule.onNodeWithText("Change trip").performClick()
+        rule.onNodeWithText("Save changes").performScrollTo().performClick()
+        rule.waitForIdle()
+        val after = app.repo.store.value.trip("t1")!!
+        assertTrue(after.lines.first { it.id == phone.id }.let { it.name == "Work phone" && it.packed })
+        assertTrue(after.lines.none { it.name == "Phone" || it.id == other.id })
     }
 }
