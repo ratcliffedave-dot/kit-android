@@ -55,7 +55,7 @@ object Planner {
     fun build(s: Store, trip: Trip, old: List<Line> = trip.lines, newId: () -> String = { Ids.new() }): List<Line> {
         val previous = lastTrip(s, trip)?.lines?.map { key(it.name) }?.toSet()
         val oldBySrc = HashMap<String, Line>()
-        old.forEach { oldBySrc.putIfAbsent(srcOf(it), it) }
+        for (o in old) { val k = srcOf(o); if (k !in oldBySrc) oldBySrc[k] = o }
         val people = trip.people.filter { it.isNotBlank() }.ifEmpty { listOf("Me") }
         val humans = people.filterNot { it.equals("Dog", true) }.ifEmpty { listOf("Me") }
         val seen = HashSet<String>()

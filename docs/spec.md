@@ -62,7 +62,7 @@ Idea from a South Korean packing app (rated 4.6 from 3,810 ratings), via the ove
 - The home finder thread covers rooms and moving boxes.
 
 ## Second review fixes (28 Dec 2026, not yet in a test build)
-Found by reading every file of 0.1.4. Core tests 51 of 51 pass. The 16 screen tests pass on a simulated Android 15 on the build machine; they have not yet run on the emulators (January).
+Found by reading every file of 0.1.4. Core tests 51 of 51 pass. The 16 screen tests pass on a simulated Android 15 on the build machine; and the first review commit passed all 16 on emulators for Android 8.0, 10, 12, 13, 14, 15 and 16 (GitHub run 52340050176).
 - **Undo could wipe later work.** The Undo message stayed on screen until tapped, and tapping it put the whole of Kit back to how it was when the message appeared, losing anything done since. It now goes after about 10 seconds, and Undo is refused if anything else has changed. The restore Undo still stays until closed.
 - **Restoring the wrong file emptied Kit.** Any file holding `{}` (another app's backup, say) read as "0 lists and 0 trips". Files that aren't Kit backups are now refused. Old Kit backups still open.
 - **Unreadable data was overwritten.** If neither saved copy could be read, Kit started again and the next save wrote over the old file. The file is now kept to one side, and Home says what happened. Saves are also flushed to storage before they replace the good copy.
@@ -72,9 +72,10 @@ Found by reading every file of 0.1.4. Core tests 51 of 51 pass. The 16 screen te
 - **The keyboard could cover the box being typed in** (edge-to-edge windows aren't resized for it). The screen now sits above the keyboard. To be confirmed on the emulators.
 - **Move up / Move down** often did nothing you could see on packing lists, because items are shown by group. It now swaps with the neighbour in the same group.
 - **Pasted sizes read as counts:** "3 season sleeping bag" became 3 of "Season sleeping bag". Sizes such as season, man, L, ml and pin now stay in the name.
+- **Google Play donations library moved from 7.1.1 to 8.3.0.** Google Play has refused new apps and updates on version 7 since 31 Aug 2026 ([support timeline](https://developer.android.com/google/play/billing/deprecation-faq)); version 8 is accepted until 31 Aug 2027. Buying a donation is not tested (it needs a Play listing).
 - Picking a huge file to restore or import can no longer freeze the app (20 MB limit), and a backup folder that refuses lasting permission shows a message.
 
-Still open after the review (not changed): see the review report in the project files, `reviews/kit-build-review-2026-12-28.md`.
+Still open after the review (not changed): see the review report, https://claude.ai/artifact/NXUuRiC5KH9QZxiiF6LDoz ("Found but not changed").
 
 ## Not in 0.1 yet (planned)
 
