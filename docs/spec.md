@@ -68,7 +68,7 @@ Found by reading every file of 0.1.4. Core tests 51 of 51 pass. The 16 screen te
 - **Pasted sizes read as counts:** "3 season sleeping bag" became 3 of "Season sleeping bag". Sizes such as season, man, L, ml and pin now stay in the name.
 - Picking a huge file to restore or import can no longer freeze the app (20 MB limit), and a backup folder that refuses lasting permission shows a message.
 
-Still open after the review (not changed): see the review report in the project files, `reviews/kit-build-review-2026-12-28.md`.
+Still open after the review (not changed): see the review report, https://claude.ai/artifact/NXUuRiC5KH9QZxiiF6LDoz ("Found but not changed").
 
 ## Not in 0.1 yet (planned)
 
