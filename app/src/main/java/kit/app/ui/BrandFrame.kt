@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -46,7 +47,9 @@ fun BrandFrame(content: @Composable () -> Unit) {
                 // Landscape: buttons on the side get the same treatment.
                 .windowInsetsPadding(nav.only(WindowInsetsSides.Horizontal))
                 // Screens below must not pad for the navigation bar again.
-                .consumeWindowInsets(nav),
+                .consumeWindowInsets(nav)
+                // The keyboard must never cover the box being typed in (edge-to-edge windows aren't resized for it).
+                .imePadding(),
         ) { content() }
         Box(
             Modifier.fillMaxWidth().background(BandNavy).testTag("brand-band")

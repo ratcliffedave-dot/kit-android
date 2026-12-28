@@ -22,6 +22,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import kit.app.AppState
 import kit.app.Repo
 import kit.app.Screen
+import kit.core.Backup
 import kit.core.Cond
 import kit.core.Content
 import kit.core.Format
@@ -56,23 +59,38 @@ import java.time.LocalDate
 /** Plan a trip: stops, who's going, what you'll be doing, conditions and saved lists. Three taps to a list. */
 @Composable
 fun PlanScreen(a: AppState, id: String?) {
+    // "Start again" throws the half-planned trip away and gives a clean form.
+    var round by remember { mutableIntStateOf(0) }
+    key(round) { PlanForm(a, id) { a.settings.planDraft = null; round++ } }
+}
+
+@Composable
+private fun PlanForm(a: AppState, id: String?, startAgain: () -> Unit) {
     val c = LocalContext.current
     val s by a.repo.store.collectAsState()
     val old = id?.let { s.trip(it) }
-    var name by remember { mutableStateOf(old?.name ?: "") }
-    var start by remember { mutableLongStateOf(old?.start ?: (Repo.today() + 1)) }
-    var leave by remember { mutableIntStateOf(old?.leaveMinute ?: (9 * 60)) }
-    val stops = remember { (old?.stops ?: listOf(Stop("", "", 2))).toMutableStateList() }
-    val people = remember { (old?.people ?: listOf("Me")).toMutableStateList() }
-    val acts = remember { mutableStateListOf<String>().apply { addAll(old?.activities ?: emptySet()) } }
-    val conds = remember { mutableStateListOf<Cond>().apply { addAll(old?.conds ?: emptySet()) } }
-    val lists = remember { (old?.listIds ?: s.lists.filter { it.kind == ListKind.PACKING }.take(1).map { it.id }).toMutableStateList() }
-    var wash by remember { mutableStateOf(old?.washDay != null) }
-    var washDay by remember { mutableIntStateOf(old?.washDay ?: 4) }
+    // A new trip is saved as it is typed, so leaving for the forecast, pressing Back by mistake, or Android
+    // closing Kit never loses it. Opening "Plan a trip" again carries on from there.
+    val draft = remember { if (id == null) Backup.decodeDraft(a.settings.planDraft) else null }
+    val from = old ?: draft
+    var name by remember { mutableStateOf(from?.name ?: "") }
+    var start by remember { mutableLongStateOf(from?.start ?: (Repo.today() + 1)) }
+    var leave by remember { mutableIntStateOf(from?.leaveMinute ?: (9 * 60)) }
+    val stops = remember { (from?.stops?.ifEmpty { null } ?: listOf(Stop("", "", 2))).toMutableStateList() }
+    val people = remember { (from?.people?.ifEmpty { null } ?: listOf("Me")).toMutableStateList() }
+    val acts = remember { mutableStateListOf<String>().apply { addAll(from?.activities ?: emptySet()) } }
+    val conds = remember { mutableStateListOf<Cond>().apply { addAll(from?.conds ?: emptySet()) } }
+    val lists = remember { (from?.listIds?.filter { s.list(it) != null } ?: s.lists.filter { it.kind == ListKind.PACKING }.take(1).map { it.id }).toMutableStateList() }
+    var wash by remember { mutableStateOf(from?.washDay != null) }
+    var washDay by remember { mutableIntStateOf(from?.washDay ?: 4) }
     var adding by remember { mutableStateOf(false) }
     val nights = stops.sumOf { it.nights }
     val previewTrip = Trip(old?.id ?: "preview", name, start, leave, stops.toList(), people.toList(), acts.toSet(), conds.toSet(), if (wash) washDay else null, lists.toList())
     val count = Planner.build(s, previewTrip, old?.lines ?: emptyList()) { "p" }.size
+    if (id == null) {
+        val untouched = remember { previewTrip }
+        LaunchedEffect(previewTrip) { if (draft != null || previewTrip != untouched) a.settings.planDraft = Backup.encodeDraft(previewTrip) }
+    }
 
     fun save() {
         val t = (old ?: Trip(Ids.new(), "", start, created = System.currentTimeMillis())).copy(
@@ -83,6 +101,7 @@ fun PlanScreen(a: AppState, id: String?) {
         val before = a.repo.store.value
         a.repo.update { st -> st.withTrip(t.copy(lines = Planner.build(st, t))) }
         if (old == null) {
+            a.settings.planDraft = null
             a.needsNotificationPermission.value = true
             a.replaceTop(Screen.Pack(t.id))
             a.say("${Planner.plural(Planner.total(a.repo.store.value.trip(t.id)!!), "thing")} to pack. Reminders are set.")
@@ -95,6 +114,15 @@ fun PlanScreen(a: AppState, id: String?) {
     Column(Modifier.fillMaxSize()) {
         Header(if (old == null) "Plan a trip" else "Change trip", "Lists, stops and conditions", onBack = { a.back() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            if (draft != null) {
+                Panel {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("This is the trip you started planning. Carry on from here.", fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = startAgain, modifier = Modifier.heightIn(min = 48.dp)) { Text("Start again", fontWeight = FontWeight.Bold) }
+                    }
+                }
+                VSpace(12)
+            }
             OutlinedTextField(name, { name = it }, label = { Text("Trip name") }, placeholder = { Text("e.g. Lakes at Christmas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             VSpace(12)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

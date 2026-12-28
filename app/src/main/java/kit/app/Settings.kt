@@ -27,6 +27,9 @@ class Settings(context: Context) {
     /** Door check style: one at a time ("look, point, say") or tick at the end. */
     var stepByStep: Boolean get() = bool("step_by_step", false); set(v) = setBool("step_by_step", v)
 
+    /** A trip being planned and not yet made into a packing list, saved as it is typed (JSON). Null when there is none. */
+    var planDraft: String? get() = str("plan_draft"); set(v) = setStr("plan_draft", v)
+
     var welcomed: Boolean get() = bool("welcomed", false); set(v) = setBool("welcomed", v)
 
     var backupFolder: String? get() = str("backup_folder"); set(v) = setStr("backup_folder", v)

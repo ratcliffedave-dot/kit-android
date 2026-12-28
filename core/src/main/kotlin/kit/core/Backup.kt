@@ -1,6 +1,8 @@
 package kit.core
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import java.time.LocalDate
 
 /**
@@ -15,7 +17,11 @@ object Backup {
 
     fun decode(text: String): Store {
         val s = try {
-            json.decodeFromString(Store.serializer(), text)
+            // Any JSON object would read as an empty Kit (every field has a default), and restoring that would
+            // wipe the phone's lists. A real backup always names its lists, so anything else is refused.
+            val root = json.parseToJsonElement(text) as? JsonObject
+            require(root != null && root["lists"] is JsonArray && root["version"] != null)
+            json.decodeFromJsonElement(Store.serializer(), root)
         } catch (e: Exception) {
             throw IllegalArgumentException("This file isn't a BlueLiner Kit backup, or it's damaged.")
         }
@@ -24,6 +30,12 @@ object Backup {
         require(ids.size == ids.toSet().size) { "This backup is damaged: two lists share an id." }
         return s
     }
+
+    /** A half-planned trip, kept as it is typed so it survives the app being closed. Null if there is none or it can't be read. */
+    fun encodeDraft(t: Trip): String = json.encodeToString(Trip.serializer(), t)
+
+    fun decodeDraft(text: String?): Trip? =
+        if (text.isNullOrBlank()) null else try { json.decodeFromString(Trip.serializer(), text) } catch (e: Exception) { null }
 
     fun fileName(day: Long) = "BlueLiner-Kit-backup-${LocalDate.ofEpochDay(day)}.json"
 

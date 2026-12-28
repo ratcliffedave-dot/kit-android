@@ -112,6 +112,20 @@ object Evolve {
         return s.withList(change(l, snap.items, "Brought back v$version.", today))
     }
 
+    /**
+     * Moves an item up (-1) or down (+1). When the list is shown under group headings ([grouped]), it swaps
+     * places with the nearest item in the same group, so the move is always one you can see.
+     */
+    fun move(items: List<Item>, id: String, by: Int, grouped: Boolean): List<Item> {
+        val from = items.indexOfFirst { it.id == id }
+        if (from < 0 || by == 0) return items
+        val step = if (by < 0) -1 else 1
+        var to = from + step
+        if (grouped) while (to in items.indices && items[to].group != items[from].group) to += step
+        if (to !in items.indices) return items
+        return items.toMutableList().apply { val a = this[from]; this[from] = this[to]; this[to] = a }
+    }
+
     /** How each item has done on this list: used on n of the last trips. */
     fun record(l: KitList): List<Triple<String, Int, Int>> =
         l.items.mapNotNull { i -> l.usage[k(i.name)]?.takeIf { it.isNotEmpty() }?.let { Triple(i.name, it.count { c -> c == '1' }, it.length) } }

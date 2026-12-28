@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -49,12 +50,25 @@ fun HomeScreen(a: AppState) {
                 Panel { Text("Kit's data file was damaged, so the last good copy was loaded. Check your latest changes are there.", fontSize = 15.sp) }
                 VSpace(12)
             }
+            if (a.repo.startedFresh) {
+                Panel { Text("Kit couldn't read its saved lists, so it has started again with the ready-made ones. If you have a backup, restore it from Menu, Backup and export. The file that couldn't be read is kept inside the app, so tell us with Menu, Report a problem and we'll help you get it back.", fontSize = 15.sp) }
+                VSpace(12)
+            }
+            val draft = remember { kit.core.Backup.decodeDraft(a.settings.planDraft) }
+            if (draft != null) {
+                MenuRow("Carry on planning" + draft.name.trim().let { if (it.isBlank()) "" else ": $it" }, "You started planning a trip and didn't finish. It's as you left it") { a.go(Screen.Plan(null)) }
+                VSpace(12)
+            }
             if (trip == null) EmptyHome(a) else {
                 TripCard(a, trip, today)
                 VSpace(12)
                 MindCard(a, trip)
                 VSpace(16)
                 NextJobs(a, s, trip)
+            }
+            // A trip that is over still needs its return check and review, even when the next trip has the card.
+            Planner.toReview(s, today).forEach { t ->
+                MenuRow("Home from ${t.name}", "Return check and 1-minute review still to do") { a.go(Screen.Return(t.id)) }
             }
             DonationCard(a)
             val others = s.trips.filter { it.id != trip?.id }

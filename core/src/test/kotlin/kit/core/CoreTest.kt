@@ -500,4 +500,123 @@ class CoreTest {
         assertEquals(Tips.FEATURES.size, Tips.FEATURES.map { it.id }.toSet().size)
         assertTrue(Tips.usedFeatures(s, Tips.State(), stepByStep = true, packView = "BAG", backedUp = false).containsAll(setOf(Tips.ONE_AT_A_TIME, Tips.PACK_BY_BAG)))
     }
+
+    // ---- Second review, 28 Dec 2026: faults found by reading the code ----
+
+    @Test fun changingATripKeepsWhatWasChangedByHand() {
+        var t = trip("weekend")
+        t = t.copy(lines = Planner.build(s, t, newId = id))
+        val socks = t.lines.first { it.name == "Socks" }
+        val phone = t.lines.first { it.name == "Phone" }
+        val jumper = t.lines.first { it.from == "Weekend away" && it.id != socks.id }
+        // Rename the socks, take 3, put them in another bag, and tick them. Then take the jumper off this trip.
+        t = Planner.editLine(t, socks.id, "Walking socks", 3, "Day bag", "Me")
+        t = Planner.tick(t, socks.id, 1000L)
+        t = Planner.tick(t, phone.id, 1000L)
+        t = Planner.removeLine(t, jumper.id)
+        val changed = t.copy(start = t.start + 2, stops = listOf(Stop("Irton", nights = 3)))
+        val rebuilt = Planner.build(s, changed, newId = id)
+        val again = rebuilt.first { it.id == socks.id }
+        assertEquals("Walking socks", again.name)
+        assertEquals(3, again.qty)
+        assertEquals("Day bag", again.bag)
+        assertTrue("the tick survives a rename", again.packed)
+        assertFalse("the old name does not come back as a second line", rebuilt.any { it.name == "Socks" })
+        assertFalse("a thing taken off this trip stays off", rebuilt.any { it.name == jumper.name })
+        assertTrue(rebuilt.first { it.id == phone.id }.packed)
+        // An untouched per-night line still follows the new number of nights.
+        val untouched = rebuilt.firstOrNull { it.qtyWhy.startsWith("3 nights") }
+        assertNotNull(untouched)
+    }
+
+    @Test fun changingATripKeepsAMoveToAnotherPersonAndTheReturnTicks() {
+        var t = trip("weekend", people = listOf("Me", "Partner"))
+        t = t.copy(lines = Planner.build(s, t, newId = id))
+        val mine = t.lines.first { it.name == "Socks" && it.person == "Me" }
+        t = Planner.editLine(t, mine.id, mine.name, mine.qty, mine.bag, "Shared")
+        t = Planner.tick(t, mine.id, 1000L)
+        t = t.copy(lines = t.lines.map { if (it.id == mine.id) it.copy(back = true, used = false) else it })
+        val rebuilt = Planner.build(s, t.copy(start = t.start + 1), newId = id)
+        val again = rebuilt.first { it.id == mine.id }
+        assertEquals("Shared", again.person)
+        assertTrue(again.packed && again.back && !again.used)
+        assertEquals("no second copy for Me", 2, rebuilt.count { it.name == "Socks" })
+    }
+
+    @Test fun tripsMadeBeforeThisVersionStillKeepTheirTicks() {
+        var t = trip("weekend")
+        // Lines as an older version saved them: no src and nothing marked as changed by hand.
+        t = t.copy(lines = Planner.build(s, t, newId = id).map { it.copy(src = "", mine = "") })
+        val socks = t.lines.first { it.name == "Socks" }
+        t = Planner.tick(t, socks.id, 1000L)
+        val rebuilt = Planner.build(s, t.copy(start = t.start + 3), newId = id)
+        assertTrue(rebuilt.first { it.name == "Socks" }.packed)
+        assertEquals(socks.id, rebuilt.first { it.name == "Socks" }.id)
+        assertEquals(t.lines.size, rebuilt.size)
+    }
+
+    @Test fun aFileThatIsNotAKitBackupIsRefused() {
+        val msg = "This file isn't a BlueLiner Kit backup, or it's damaged."
+        // Each of these used to read as an empty Kit, and restoring it would have replaced every list with nothing.
+        for (text in listOf("{}", "{\"version\":1}", "{\"habits\":[],\"version\":1}", "[]", "\"hello\"", "{\"lists\":{},\"version\":1}")) {
+            assertEquals(text, msg, runCatching { Backup.decode(text) }.exceptionOrNull()?.message)
+        }
+        // A backup with no lists left in it is still a backup.
+        assertEquals(0, Backup.decode(Backup.encode(Store(lists = emptyList()))).lists.size)
+    }
+
+    @Test fun backupsFromBeforeThisVersionStillOpen() {
+        // A 0.1.4 backup has none of the fields added since (src, mine, removed).
+        val old = """{"version":1,"lists":[{"id":"a","name":"Old list","items":[{"id":"i1","name":"Torch"}]}],"always":[],
+            "trips":[{"id":"t","name":"Old trip","start":20000,"lines":[{"id":"l1","name":"Torch","packed":true,"person":"Me"}]}]}"""
+        val st = Backup.decode(old)
+        assertEquals("Old list", st.lists.single().name)
+        assertTrue(st.trips.single().lines.single().packed)
+        assertEquals(emptySet<String>(), st.trips.single().removed)
+    }
+
+    @Test fun aHalfPlannedTripCanBeKeptAndReadBack() {
+        val t = trip("weekend", conds = setOf(Cond.WET), people = listOf("Me", "Partner"), wash = 3)
+        assertEquals(t, Backup.decodeDraft(Backup.encodeDraft(t)))
+        assertNull(Backup.decodeDraft(null))
+        assertNull(Backup.decodeDraft(""))
+        assertNull(Backup.decodeDraft("{broken"))
+    }
+
+    @Test fun sizesInPastedNamesAreNotCounts() {
+        val found = Paste.parse("3 season sleeping bag\n65 L rucksack\n2 man tent\n50 ml sun cream\n3 pin plug\nTwo way radio\n2 in 1 shampoo\n3 torches\n2 x maps")
+        assertEquals(listOf("3 season sleeping bag", "65 L rucksack", "2 man tent", "50 ml sun cream", "3 pin plug", "Two way radio", "2 in 1 shampoo", "Torches", "Maps"), found.map { it.name })
+        assertEquals(listOf(1, 1, 1, 1, 1, 1, 1, 3, 2), found.map { it.qty })
+    }
+
+    @Test fun homeShowsTheNextTripNotOneThatIsOver() {
+        val over = Trip("old", "Lakes", today - 8, stops = listOf(Stop("Irton", nights = 6)), created = 1)
+        val next = Trip("new", "Weekend", today + 1, stops = listOf(Stop("York", nights = 2)), created = 2)
+        val later = Trip("later", "Summer", today + 100, stops = listOf(Stop("Skye", nights = 7)), created = 3)
+        // Home from one trip two days ago and not reviewed yet, leaving on another tomorrow.
+        val st = Store(trips = listOf(over, later, next))
+        assertEquals("new", Planner.current(st, today)?.id)
+        assertEquals(listOf("old"), Planner.toReview(st, today).map { it.id })
+        // Nothing coming: the finished trip keeps the card for two weeks, then goes.
+        assertEquals("old", Planner.current(Store(trips = listOf(over)), today)?.id)
+        assertEquals(emptyList<Trip>(), Planner.toReview(Store(trips = listOf(over)), today))
+        assertNull(Planner.current(Store(trips = listOf(over)), today + 20))
+        // A trip under way beats one still to come, and a reviewed trip never shows.
+        val away = Trip("away", "Now", today - 1, stops = listOf(Stop("Bath", nights = 3)), created = 4)
+        assertEquals("away", Planner.current(Store(trips = listOf(next, away, over.copy(reviewed = true))), today)?.id)
+        assertEquals(emptyList<Trip>(), Planner.toReview(Store(trips = listOf(next, away, over.copy(reviewed = true))), today))
+    }
+
+    @Test fun moveUpAndDownStaysInsideTheGroupYouCanSee() {
+        val items = listOf(Item("a", "Socks", "Clothes"), Item("b", "Torch", "Kit"), Item("c", "Jumper", "Clothes"), Item("d", "Map", "Kit"))
+        // Under group headings, Jumper sits just below Socks, so "Move up" must swap those two.
+        assertEquals(listOf("c", "b", "a", "d"), Evolve.move(items, "c", -1, grouped = true).map { it.id })
+        assertEquals(listOf("a", "d", "c", "b"), Evolve.move(items, "b", 1, grouped = true).map { it.id })
+        // Already first or last in its group: nothing changes.
+        assertEquals(items, Evolve.move(items, "a", -1, grouped = true))
+        assertEquals(items, Evolve.move(items, "d", 1, grouped = true))
+        // A checklist has no headings, so it moves one place.
+        assertEquals(listOf("a", "c", "b", "d"), Evolve.move(items, "c", -1, grouped = false).map { it.id })
+        assertEquals(items, Evolve.move(items, "zz", 1, grouped = false))
+    }
 }

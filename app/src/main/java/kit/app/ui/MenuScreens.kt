@@ -48,6 +48,23 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/**
+ * Reads a picked file as text. Anything too big to be a list or a backup is refused before it is all read,
+ * so picking the wrong file (a video, say) can't freeze or crash the app.
+ */
+fun readPickedText(context: android.content.Context, uri: Uri, maxBytes: Int = 20_000_000): String =
+    (context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("That file couldn't be opened.")).use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            require(out.size() <= maxBytes) { "That file is too big to be a BlueLiner Kit list or backup." }
+        }
+        out.toByteArray().decodeToString()
+    }
+
 fun open(context: android.content.Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
@@ -124,8 +141,10 @@ fun BackupScreen(a: AppState) {
     var refresh by remember { mutableIntStateOf(0) }
     var pendingRestore by remember { mutableStateOf<Store?>(null) }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            c.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        // Some folders (a few cloud drives) won't give lasting permission. Say so; never crash.
+        if (uri != null && runCatching { c.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }.isFailure) {
+            a.say("Kit can't keep using that folder. Try another.")
+        } else if (uri != null) {
             a.settings.backupFolder = uri.toString()
             a.settings.backupFolderName = uri.lastPathSegment?.substringAfterLast(':')?.ifBlank { null } ?: "chosen folder"
             runCatching { Folder.write(c, uri); a.settings.lastBackup = System.currentTimeMillis(); a.settings.lastBackupError = null }
@@ -143,7 +162,7 @@ fun BackupScreen(a: AppState) {
             .onSuccess { a.say("Spreadsheet saved") }.onFailure { a.say("The file couldn't be saved there.") }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching { Backup.decode(c.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }) }
+        if (uri != null) runCatching { Backup.decode(readPickedText(c, uri)) }
             .onSuccess { pendingRestore = it }.onFailure { a.say(it.message ?: "That file couldn't be read.") }
     }
     Column(Modifier.fillMaxSize()) {
@@ -164,7 +183,7 @@ fun BackupScreen(a: AppState) {
     }
     pendingRestore?.let { s ->
         ConfirmDialog("Restore this backup?", "It has ${s.lists.size} lists and ${s.trips.size} trips. It replaces what's on this phone now. You can undo straight afterwards.", "Restore",
-            onConfirm = { val before = a.repo.store.value; a.repo.replace(s); a.sayUndo("Restored ${s.lists.size} lists", before) }, onDismiss = { pendingRestore = null })
+            onConfirm = { val before = a.repo.store.value; a.repo.replace(s); a.sayUndo("Restored ${s.lists.size} lists", before, stay = true) }, onDismiss = { pendingRestore = null })
     }
 }
 
