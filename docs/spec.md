@@ -62,6 +62,15 @@ Idea from a South Korean packing app (rated 4.6 from 3,810 ratings), via the ove
 - To do: a new trip starts from the last leaving time.
 - To do: times follow the phone's 12 or 24 hour clock.
 
+## Planned for the next build: design guide changes (agreed by Dave, 29 Dec 2026)
+Report: https://claude.ai/artifact/R9S3nBJqocip3FCEiTDe8W
+- The donation card and menu row become "Support BlueLiner", and follow rule S26 on when it may ask.
+- Tips close with "Got it" instead of "Not now" (S13). Check the guide first: this may wait until Dave has tried the 0.1.4 tips.
+- In dark theme, outlined buttons and selected chips get a buff edge instead of navy (S18, S19).
+- New intro wording for More from BlueLiner (S17).
+- Tabs, Back and keep my place now follow rules V12 to V14.
+- Still open with Dave: whether delete asks first or offers Undo. Read T6 and S11 in the guide when building.
+
 ## Idea, not agreed: say what's in each bag (Dave, 28 Dec 2026, from the home finder idea)
 - While packing, pick a bag and say what's going in it ("toiletries, two jumpers, phone charger"). Kit shows the list so you can check it and fix anything it misheard, then keeps it as that bag's contents.
 - Fits what Kit already has: every line already has a bag, the Pack screen has a By bag view, and bags have weight limits. Spoken text could go through the same reader as Paste a list in (Paste.parse), with each item matched to a line already on the trip, or added as a new one.
